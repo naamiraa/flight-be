@@ -81,10 +81,16 @@ public class AirplaneService {
         
         airplane.setModel(dto.getModel());
         airplane.setManufactureYear(dto.getManufactureYear());
-        
+
+        // Update airline
+        Airline airline = airlineRepository.findById(dto.getAirlineId())
+                .orElseThrow(() -> new RuntimeException("Airline not found with id: " + dto.getAirlineId()));
+        airplane.setAirline(airline);
+
         Airplane updatedAirplane = airplaneRepository.save(airplane);
         return convertToResponse(updatedAirplane);
     }
+
     
     // @Transactional
     // public void deleteAirplane(String id) {

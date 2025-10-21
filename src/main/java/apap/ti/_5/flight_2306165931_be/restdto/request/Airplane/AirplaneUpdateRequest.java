@@ -1,6 +1,5 @@
 package apap.ti._5.flight_2306165931_be.restdto.request.Airplane;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -11,9 +10,12 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class AirplaneUpdateRequest {
 
-    @NotBlank(message = "Registration number cannot be empty")
+    // @NotBlank(message = "Registration number cannot be empty")
     @Size(min = 3, max = 50, message = "Registration number must be between 3 and 50 characters")
     private String id;
+
+    @NotBlank(message = "Airline ID cannot be empty")
+    private String airlineId;
 
     
     @NotBlank(message = "Model cannot be empty")
