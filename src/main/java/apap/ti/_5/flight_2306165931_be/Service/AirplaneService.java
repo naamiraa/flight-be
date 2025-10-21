@@ -18,6 +18,8 @@ import apap.ti._5.flight_2306165931_be.restdto.response.AirplaneResponse;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.Collectors;
+import java.util.Comparator;
+
 
 @Service
 @RequiredArgsConstructor
@@ -35,7 +37,8 @@ public class AirplaneService {
             .filter(a -> airlineId == null || a.getAirline().getId().equals(airlineId))
             .filter(a -> model == null || a.getModel().toLowerCase().contains(model.toLowerCase()))
             .filter(a -> manufactureYear == null || a.getManufactureYear().equals(manufactureYear))
-            .filter(a -> isDeleted == null || a.getIsDeleted().equals(isDeleted)) // ✅ pakai isDeleted
+            .filter(a -> isDeleted == null || a.getIsDeleted().equals(isDeleted))
+            .sorted(Comparator.comparing(Airplane::getId))
             .collect(Collectors.toList());
 
         return filtered.stream()
@@ -115,6 +118,20 @@ public class AirplaneService {
         airplane.setIsDeleted(true);
         airplaneRepository.save(airplane);
     }
+
+
+    public void activateAirplane(String id) {
+        Airplane airplane = airplaneRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Airplane not found with id: " + id));
+
+        if (!airplane.getIsDeleted()) {
+            throw new RuntimeException("Airplane is already active.");
+        }
+
+        airplane.setIsDeleted(false);
+        airplaneRepository.save(airplane);
+    }
+
 
 
 

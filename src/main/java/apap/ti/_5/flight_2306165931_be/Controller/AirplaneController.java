@@ -126,4 +126,26 @@ public class AirplaneController {
             ));
         }
     }
+
+
+    @PostMapping("/{id}/activate")
+    public ResponseEntity<BaseResponseDTO<Void>> activateAirplane(@PathVariable String id) {
+        try {
+            airplaneService.activateAirplane(id);
+            return ResponseEntity.ok(new BaseResponseDTO<>(
+                    HttpStatus.OK.value(),
+                    "Airplane activated successfully!",
+                    new Date(),
+                    null
+            ));
+        } catch (RuntimeException ex) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new BaseResponseDTO<>(
+                    HttpStatus.BAD_REQUEST.value(),
+                    ex.getMessage(),
+                    new Date(),
+                    null
+            ));
+        }
+    }
+
 }
