@@ -1,0 +1,25 @@
+package apap.ti._5.flight_2306165931_be.Service;
+
+import apap.ti._5.flight_2306165931_be.Repository.AirlineRepository;
+import apap.ti._5.flight_2306165931_be.restdto.response.AirlineResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class AirlineServiceImpl implements AirlineService {
+
+    private final AirlineRepository airlineRepository;
+
+    @Override
+    public List<AirlineResponse> getAllAirlines() {
+        return airlineRepository.findAll().stream()
+                .map(airline -> new AirlineResponse(
+                        airline.getId(),
+                        airline.getName(),
+                        airline.getCountry()
+                ))
+                .toList();
+    }
+}

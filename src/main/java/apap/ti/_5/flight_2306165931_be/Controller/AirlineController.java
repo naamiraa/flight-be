@@ -1,0 +1,32 @@
+package apap.ti._5.flight_2306165931_be.Controller;
+
+import apap.ti._5.flight_2306165931_be.Service.AirlineService;
+import apap.ti._5.flight_2306165931_be.restdto.response.AirlineResponse;
+import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Date;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/airlines")
+@RequiredArgsConstructor
+public class AirlineController {
+
+    private final AirlineService airlineService;
+
+    @GetMapping("/all")
+    public ResponseEntity<BaseResponseDTO<List<AirlineResponse>>> getAllAirlines() {
+        List<AirlineResponse> data = airlineService.getAllAirlines();
+
+        return ResponseEntity.ok(new BaseResponseDTO<>(
+                HttpStatus.OK.value(),
+                data.isEmpty() ? "No Airline Found" : "Success",
+                new Date(),
+                data
+        ));
+    }
+}
