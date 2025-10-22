@@ -1,87 +1,52 @@
 package apap.ti._5.flight_2306165931_be.Service;
 
+import apap.ti._5.flight_2306165931_be.restdto.response.AirportListResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.io.InputStream;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class AirportService {
-    
-    private final RestTemplate restTemplate = new RestTemplate();
+
     private final ObjectMapper objectMapper = new ObjectMapper();
-    
-    // Cache untuk menyimpan data airport
-    private Map<String, AirportResponse> airportCache = new HashMap<>();
-    
-    public AirportResponse getAirportByCode(String code) {
-        // Check cache first
-        if (airportCache.containsKey(code)) {
-            return airportCache.get(code);
-        }
-        
+
+    public List<AirportResponse> getAllAirports() {
         try {
-            // Call external API
-            String url = "https://api.flightstats.com/flex/airports/rest/v1/json/iata/" + code;
-            String response = restTemplate.getForObject(url, String.class);
-            
-            // Parse response
-            JsonNode root = objectMapper.readTree(response);
-            JsonNode airportNode = root.get("airport");
-            
-            if (airportNode != null) {
-                AirportResponse airport = objectMapper.treeToValue(airportNode, AirportResponse.class);
-                airportCache.put(code, airport);
-                return airport;
+            // R file lokal dari resources/static/airports.json
+            InputStream inputStream = getClass().getResourceAsStream("/static/airports.json");
+            if (inputStream == null) {
+                throw new RuntimeException("File airports.json tidak ditemukan di /static/");
             }
+
+            AirportListResponse airportList = objectMapper.readValue(inputStream, AirportListResponse.class);
+
+            System.out.println("Berhasil load " + airportList.getAirports().size() + " bandara dari file lokal.");
+
+            return airportList.getAirports();
+
         } catch (Exception e) {
-            // If API fails, return default data
-            return getDefaultAirport(code);
+            e.printStackTrace();
+            return List.of();
         }
-        
-        return getDefaultAirport(code);
     }
-    
-    private AirportResponse getDefaultAirport(String code) {
-        // Fallback data for common airports
-        Map<String, AirportResponse> defaults = new HashMap<>();
-        
-        defaults.put("CGK", AirportResponse.builder()
-            .iata("CGK")
-            .name("Soekarno-Hatta International Airport")
-            .city("Jakarta")
-            .countryCode("ID")
-            .countryName("Indonesia")
-            .build());
-            
-        defaults.put("SIN", AirportResponse.builder()
-            .iata("SIN")
-            .name("Singapore Changi Airport")
-            .city("Singapore")
-            .countryCode("SG")
-            .countryName("Singapore")
-            .build());
-            
-        defaults.put("DPS", AirportResponse.builder()
-            .iata("DPS")
-            .name("Ngurah Rai International Airport")
-            .city("Denpasar")
-            .countryCode("ID")
-            .countryName("Indonesia")
-            .build());
-        
-        return defaults.getOrDefault(code, AirportResponse.builder()
-            .iata(code)
-            .name("Unknown Airport")
-            .city("Unknown")
-            .countryCode("--")
-            .countryName("Unknown")
-            .build());
+
+    public AirportResponse getAirportByCode(String code) {
+        if (code == null || code.isBlank()) return null;
+
+        List<AirportResponse> all = getAllAirports();
+        return all.stream()
+                .filter(a ->
+                    (a.getIata() != null && a.getIata().equalsIgnoreCase(code)) ||
+                    (a.getFs() != null && a.getFs().equalsIgnoreCase(code)) ||
+                    (a.getIcao() != null && a.getIcao().equalsIgnoreCase(code))
+                )
+                .findFirst()
+                .orElse(null);
     }
+
 }
