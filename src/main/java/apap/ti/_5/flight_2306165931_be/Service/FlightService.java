@@ -29,36 +29,38 @@ public class FlightService {
     private final AirlineRepository airlineRepository;
     private final AirplaneRepository airplaneRepository;
     
+
     public List<FlightResponse> getAllFlights(
-            String origin,
-            String destination,
-            String airlineId,
-            Integer status,
-            Boolean isDeleted,
-            String search) {
-        
-        // Default to active flights only if isDeleted not specified
-        if (isDeleted == null) {
-            isDeleted = false;
-        }
-        
-        // Default search to empty string
-        if (search == null) {
-            search = "";
-        }
-        
+        String origin,
+        String destination,
+        String airlineId,
+        Integer status,
+        Boolean isDeleted,
+        String search) {
+
+        if (isDeleted == null) isDeleted = false;
+        if (search == null) search = "";
+
         List<Flight> flights = flightRepository.findFlightsWithFilters(
             origin, destination, airlineId, status, isDeleted, search
         );
-        
+
+        flights.forEach(this::updateFlightStatusIfNeeded);
+
         return flights.stream()
                 .map(this::mapToFlightResponse)
                 .collect(Collectors.toList());
     }
-    
+
+
+
+
     public FlightResponse getFlightById(String id) {
         Flight flight = flightRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Flight not found"));
+
+        updateFlightStatusIfNeeded(flight);
+
         return mapToFlightResponse(flight);
     }
 
@@ -220,6 +222,36 @@ public class FlightService {
 
 
 
+    private Flight updateFlightStatusIfNeeded(Flight flight) {
+        LocalDateTime now = LocalDateTime.now();
+        boolean updated = false;
+
+        if (flight.getStatus() == 4 || flight.getStatus() == 5) {
+            return flight;
+        }
+
+        if (now.isBefore(flight.getDepartureTime())) {
+            if (flight.getStatus() != 1) {
+                flight.setStatus(1); // Scheduled
+                updated = true;
+            }
+        } else if (!now.isBefore(flight.getDepartureTime()) && now.isBefore(flight.getArrivalTime())) {
+            if (flight.getStatus() != 2) {
+                flight.setStatus(2); // In Flight
+                updated = true;
+            }
+        } else if (now.isAfter(flight.getArrivalTime())) {
+            if (flight.getStatus() != 3) {
+                flight.setStatus(3); // Finished
+                updated = true;
+            }
+        }
+
+        if (updated) {
+            flightRepository.save(flight);
+        }
+        return flight;
+    }
 
 
 
@@ -289,4 +321,112 @@ public class FlightService {
             default: return "Unknown";
         }
     }
+
+
+
+
+    public FlightResponse updateFlight(String flightId, FlightCreateRequest request) {
+        // Ambil flight yang ada
+        Flight flight = flightRepository.findById(flightId)
+                .orElseThrow(() -> new RuntimeException("Flight not found"));
+
+        // Simpan jadwal lama
+        LocalDateTime oldDeparture = flight.getDepartureTime();
+        LocalDateTime oldArrival = flight.getArrivalTime();
+
+        // Validasi jadwal
+        if (!request.getDepartureTime().isBefore(request.getArrivalTime())) {
+            throw new RuntimeException("Departure time must be before arrival time");
+        }
+        if (request.getDepartureTime().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Departure time cannot be in the past");
+        }
+
+        // Cek overlapping airplane
+        if (isAirplaneOverlapping(flight.getAirplane().getId(), request.getDepartureTime(), request.getArrivalTime(), flightId)) {
+            throw new RuntimeException("Airplane is already scheduled for another flight during this time");
+        }
+
+        // Update flight attributes (kecuali ID, airline, airplane, origin/destination)
+        flight.setDepartureTime(request.getDepartureTime());
+        flight.setArrivalTime(request.getArrivalTime());
+        flight.setTerminal(request.getTerminal());
+        flight.setGate(request.getGate());
+        flight.setBaggageAllowance(request.getBaggageAllowance());
+        flight.setFacilities(request.getFacilities());
+
+        // Update classes
+        updateClassFlights(flight, request.getClasses());
+
+        // Update status
+        LocalDateTime now = LocalDateTime.now();
+
+        // Scheduled → Delayed jika departure baru lebih lambat
+        if (flight.getStatus() == 1 && request.getDepartureTime().isAfter(oldDeparture)) {
+            flight.setStatus(4); // Delayed
+        }
+
+        // Scheduled/Delayed → In Flight jika sekarang di antara departure dan arrival
+        if (now.isAfter(flight.getDepartureTime()) && now.isBefore(flight.getArrivalTime())) {
+            flight.setStatus(2); // In Flight
+        }
+
+        // In Flight → Finished jika sekarang sudah lewat arrival
+        if (now.isAfter(flight.getArrivalTime())) {
+            flight.setStatus(3); // Finished
+        }
+
+        // Simpan
+        Flight savedFlight = flightRepository.save(flight);
+        return mapToFlightResponse(savedFlight);
+    }
+
+
+    private boolean isAirplaneOverlapping(String airplaneId, LocalDateTime departure, LocalDateTime arrival, String currentFlightId) {
+        return flightRepository.findAll().stream()
+                .filter(f -> f.getAirplane().getId().equals(airplaneId))
+                .filter(f -> !f.getIsDeleted())
+                .filter(f -> !f.getId().equals(currentFlightId)) // skip current flight
+                .anyMatch(f -> !(arrival.isBefore(f.getDepartureTime()) || departure.isAfter(f.getArrivalTime())));
+    }
+
+
+    private void updateClassFlights(Flight flight, List<FlightCreateRequest.ClassFlightRequest> classRequests) {
+        List<ClassFlight> existingClasses = flight.getClasses();
+
+        // Remove classes yang dihapus (jika allowed)
+        existingClasses.removeIf(cf -> classRequests.stream().noneMatch(req -> req.getClassType().equals(cf.getClassType())));
+
+        for (FlightCreateRequest.ClassFlightRequest req : classRequests) {
+            ClassFlight cf = existingClasses.stream()
+                    .filter(c -> c.getClassType().equals(req.getClassType()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (cf != null) {
+                // Update kapasitas dan harga
+                int bookedSeats = cf.getSeatCapacity() - cf.getAvailableSeats();
+                if (req.getSeatCapacity() < bookedSeats) {
+                    throw new RuntimeException("Cannot reduce seats below booked seats for class " + cf.getClassType());
+                }
+                cf.setSeatCapacity(req.getSeatCapacity());
+                cf.setAvailableSeats(req.getSeatCapacity() - bookedSeats);
+                cf.setPrice(req.getPrice());
+            } else {
+                // Tambah class baru
+                ClassFlight newClass = ClassFlight.builder()
+                        .flight(flight)
+                        .classType(req.getClassType())
+                        .seatCapacity(req.getSeatCapacity())
+                        .availableSeats(req.getSeatCapacity())
+                        .price(req.getPrice())
+                        .classSeats(generateSeats(null, flight.getId(), req.getClassType(), req.getSeatCapacity()))
+                        .build();
+                existingClasses.add(newClass);
+            }
+        }
+
+        flight.setClasses(existingClasses);
+    }
+
 }

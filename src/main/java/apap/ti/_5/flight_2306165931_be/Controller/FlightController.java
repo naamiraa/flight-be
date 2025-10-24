@@ -96,4 +96,54 @@ public class FlightController {
                     ));
         }
     }
+
+
+
+
+        // Menampilkan data flight untuk form update
+    @GetMapping("/{id}/update")
+    public ResponseEntity<BaseResponseDTO<FlightResponse>> getFlightForUpdate(@PathVariable String id) {
+        try {
+            FlightResponse flight = flightService.getFlightById(id);
+            return ResponseEntity.ok(new BaseResponseDTO<>(
+                    HttpStatus.OK.value(),
+                    "Success",
+                    new Date(),
+                    flight
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new BaseResponseDTO<>(
+                            HttpStatus.NOT_FOUND.value(),
+                            e.getMessage(),
+                            new Date(),
+                            null
+                    ));
+        }
+    }
+
+    // Menyimpan update flight
+    @PutMapping("/{id}/update")
+    public ResponseEntity<BaseResponseDTO<FlightResponse>> updateFlight(
+            @PathVariable String id,
+            @Valid @RequestBody FlightCreateRequest request
+    ) {
+        try {
+            FlightResponse updatedFlight = flightService.updateFlight(id, request);
+            return ResponseEntity.ok(new BaseResponseDTO<>(
+                    HttpStatus.OK.value(),
+                    "Flight updated successfully",
+                    new Date(),
+                    updatedFlight
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new BaseResponseDTO<>(
+                            HttpStatus.BAD_REQUEST.value(),
+                            e.getMessage(),
+                            new Date(),
+                            null
+                    ));
+        }
+    }
 }
