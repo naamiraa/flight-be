@@ -1,60 +1,101 @@
-package apap.ti._5.flight_2306165931_be.Service;
+package apap.ti._5.flight_2306165931_be.service.flight; 
 
-import apap.ti._5.flight_2306165931_be.Repository.AirlineRepository;
-import apap.ti._5.flight_2306165931_be.Repository.AirplaneRepository;
-import apap.ti._5.flight_2306165931_be.Repository.FlightRepository;
-import apap.ti._5.flight_2306165931_be.model.Airline;
-import apap.ti._5.flight_2306165931_be.model.Airplane;
-import apap.ti._5.flight_2306165931_be.model.ClassFlight;
-import apap.ti._5.flight_2306165931_be.model.Flight;
-import apap.ti._5.flight_2306165931_be.model.Seat;
+import apap.ti._5.flight_2306165931_be.model.*; 
+import apap.ti._5.flight_2306165931_be.repository.AirlineRepository;
+import apap.ti._5.flight_2306165931_be.repository.AirplaneRepository;
+import apap.ti._5.flight_2306165931_be.repository.FlightRepository;
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
+import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightRequest; 
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
+import apap.ti._5.flight_2306165931_be.service.airport.AirportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
-@Service
+@Service 
 @RequiredArgsConstructor
-public class FlightService {
-    
+public class FlightServiceImpl implements FlightService { 
+
     private final FlightRepository flightRepository;
     private final AirportService airportService;
     private final AirlineRepository airlineRepository;
     private final AirplaneRepository airplaneRepository;
-    
 
+    // @Override 
+    // public List<FlightResponse> getAllFlights(
+    //         String origin,
+    //         String destination,
+    //         String airlineId,
+    //         Integer status,
+    //         Boolean isDeleted,
+    //         String search) {
+
+    //     if (isDeleted == null) isDeleted = false;
+    //     if (search == null) search = "";
+
+    //     List<Flight> flights = flightRepository.findFlightsWithFilters(
+    //             origin, destination, airlineId, status, isDeleted, search
+    //     );
+
+    //     flights.forEach(this::updateFlightStatusIfNeeded);
+
+    //     return flights.stream()
+    //             .map(this::mapToFlightResponse)
+    //             .collect(Collectors.toList());
+    // }
+
+
+@Override
     public List<FlightResponse> getAllFlights(
-        String origin,
-        String destination,
-        String airlineId,
-        Integer status,
-        Boolean isDeleted,
-        String search) {
+            String origin,
+            String destination,
+            String airlineId,
+            Integer status,
+            Boolean isDeleted,
+            String search) {
 
-        if (isDeleted == null) isDeleted = false;
-        if (search == null) search = "";
+        List<Flight> allFlights = flightRepository.findAll();
 
-        List<Flight> flights = flightRepository.findFlightsWithFilters(
-            origin, destination, airlineId, status, isDeleted, search
-        );
+        final Boolean effectiveIsDeleted = (isDeleted != null) ? isDeleted : null;
+        final String searchTerm = (search != null && !search.trim().isEmpty()) ? search.trim().toLowerCase() : null;
 
-        flights.forEach(this::updateFlightStatusIfNeeded);
+        List<Flight> filteredFlights = allFlights.stream()
+                .filter(f -> origin == null || origin.trim().isEmpty() ||
+                             (f.getOriginAirportCode() != null && f.getOriginAirportCode().equals(origin)))
 
-        return flights.stream()
+                .filter(f -> destination == null || destination.trim().isEmpty() ||
+                             (f.getDestinationAirportCode() != null && f.getDestinationAirportCode().equals(destination)))
+
+                .filter(f -> airlineId == null || airlineId.trim().isEmpty() ||
+                             (f.getAirline() != null && f.getAirline().getId().equals(airlineId)))
+
+                .filter(f -> status == null || (f.getStatus() != null && f.getStatus().equals(status)))
+
+                .filter(f -> effectiveIsDeleted == null || (f.getIsDeleted() != null && f.getIsDeleted().equals(effectiveIsDeleted)))
+
+                .filter(f -> searchTerm == null ||
+                             (f.getId() != null && f.getId().toLowerCase().contains(searchTerm)) ||
+                             (f.getAirline() != null && f.getAirline().getName() != null && f.getAirline().getName().toLowerCase().contains(searchTerm)) )
+                // order by
+                .sorted(Comparator.comparing(Flight::getDepartureTime, Comparator.nullsLast(Comparator.naturalOrder()))) // Handle potential null departureTime
+                .collect(Collectors.toList());
+
+
+        filteredFlights.forEach(this::updateFlightStatusIfNeeded);
+
+        return filteredFlights.stream()
                 .map(this::mapToFlightResponse)
                 .collect(Collectors.toList());
     }
 
-
-
-
+    @Override
     public FlightResponse getFlightById(String id) {
         Flight flight = flightRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Flight not found"));
@@ -64,42 +105,39 @@ public class FlightService {
         return mapToFlightResponse(flight);
     }
 
-
-
-
-    // CREATE FLIGHT
+    @Override
     public FlightResponse createFlight(FlightCreateRequest request) {
         // Validations
         validateFlightRequest(request);
-        
+
         // Get airline and airplane
         Airline airline = airlineRepository.findById(request.getAirlineId())
                 .orElseThrow(() -> new RuntimeException("Airline not found"));
-        
+
         Airplane airplane = airplaneRepository.findById(request.getAirplaneId())
                 .orElseThrow(() -> new RuntimeException("Airplane not found"));
-        
+
         if (airplane.getIsDeleted()) {
             throw new RuntimeException("Selected airplane is inactive");
         }
-        
+
         // Check airplane availability
         if (isAirplaneOverlapping(request.getAirplaneId(), request.getDepartureTime(), request.getArrivalTime())) {
             throw new RuntimeException("Airplane is already scheduled for another flight during this time");
         }
-        
+
         // Generate flight ID
         String flightId = generateFlightId(request.getAirplaneId());
-        
+
         // Calculate total capacity
         int totalCapacity = request.getClasses().stream()
-                .mapToInt(FlightCreateRequest.ClassFlightRequest::getSeatCapacity)
+                .mapToInt(ClassFlightRequest::getSeatCapacity)
                 .sum();
-        
+
         if (totalCapacity > airplane.getSeatCapacity()) {
             throw new RuntimeException("Total seat capacity (" + totalCapacity + ") exceeds airplane limit (" + airplane.getSeatCapacity() + ")");
         }
-        
+
         // Create flight entity
         Flight flight = Flight.builder()
                 .id(flightId)
@@ -116,10 +154,10 @@ public class FlightService {
                 .status(1) // Scheduled
                 .isDeleted(false)
                 .build();
-        
+
         // Create class flights and seats
-        List<ClassFlight> classFights = new ArrayList<>();
-        for (FlightCreateRequest.ClassFlightRequest classReq : request.getClasses()) {
+        List<ClassFlight> classFlights = new ArrayList<>(); 
+        for (ClassFlightRequest classReq : request.getClasses()) {
             ClassFlight classFlight = ClassFlight.builder()
                     .flight(flight)
                     .classType(classReq.getClassType())
@@ -127,22 +165,85 @@ public class FlightService {
                     .availableSeats(classReq.getSeatCapacity())
                     .price(classReq.getPrice())
                     .build();
-            
+
             // Generate seats
             List<Seat> seats = generateSeats(classFlight, flightId, classReq.getClassType(), classReq.getSeatCapacity());
             classFlight.setClassSeats(seats);
-            
-            classFights.add(classFlight);
+
+            classFlights.add(classFlight);
         }
-        
-        flight.setClasses(classFights);
-        
+
+        flight.setClasses(classFlights);
+
         // Save flight
         Flight savedFlight = flightRepository.save(flight);
-        
+
         return mapToFlightResponse(savedFlight);
     }
+
+
+
     
+    @Override
+    public FlightResponse updateFlight(String flightId, FlightCreateRequest request) {
+        // Ambil flight yang ada
+        Flight flight = flightRepository.findById(flightId)
+                .orElseThrow(() -> new RuntimeException("Flight not found"));
+
+        // Simpan jadwal lama
+        LocalDateTime oldDeparture = flight.getDepartureTime();
+        LocalDateTime oldArrival = flight.getArrivalTime();
+
+        // Validasi jadwal
+        if (!request.getDepartureTime().isBefore(request.getArrivalTime())) {
+            throw new RuntimeException("Departure time must be before arrival time");
+        }
+        if (request.getDepartureTime().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Departure time cannot be in the past");
+        }
+
+        // Cek overlapping airplane
+        if (isAirplaneOverlapping(flight.getAirplane().getId(), request.getDepartureTime(), request.getArrivalTime(), flightId)) {
+            throw new RuntimeException("Airplane is already scheduled for another flight during this time");
+        }
+
+        // Update flight attributes 
+        flight.setDepartureTime(request.getDepartureTime());
+        flight.setArrivalTime(request.getArrivalTime());
+        flight.setTerminal(request.getTerminal());
+        flight.setGate(request.getGate());
+        flight.setBaggageAllowance(request.getBaggageAllowance());
+        flight.setFacilities(request.getFacilities());
+
+        // Update classes
+        updateClassFlights(flight, request.getClasses());
+
+        // Update status
+        LocalDateTime now = LocalDateTime.now();
+
+        // Scheduled → Delayed jika departure baru lebih lambat
+        if (flight.getStatus() == 1 && request.getDepartureTime().isAfter(oldDeparture)) {
+            flight.setStatus(4); // Delayed
+        }
+
+        // Scheduled/Delayed → In Flight jika sekarang di antara departure dan arrival
+        if (now.isAfter(flight.getDepartureTime()) && now.isBefore(flight.getArrivalTime())) {
+            flight.setStatus(2); // In Flight
+        }
+
+        // In Flight → Finished jika sekarang sudah lewat arrival
+        if (now.isAfter(flight.getArrivalTime())) {
+            flight.setStatus(3); // Finished
+        }
+
+        // Simpan
+        Flight savedFlight = flightRepository.save(flight);
+        return mapToFlightResponse(savedFlight);
+    }
+
+
+
+
     private void validateFlightRequest(FlightCreateRequest request) {
         // Validate departure < arrival
         if (!request.getDepartureTime().isBefore(request.getArrivalTime())) {
@@ -288,6 +389,7 @@ public class FlightService {
                 .airlineName(flight.getAirline().getName())
                 .airplaneId(flight.getAirplane().getId())
                 .airplaneModel(flight.getAirplane().getModel())
+                .airplaneSeatCapacity(flight.getAirplane().getSeatCapacity())
                 .originAirportCode(flight.getOriginAirportCode())
                 .originAirportName(origin.getName())
                 .originCity(origin.getCity())
@@ -325,62 +427,6 @@ public class FlightService {
 
 
 
-    public FlightResponse updateFlight(String flightId, FlightCreateRequest request) {
-        // Ambil flight yang ada
-        Flight flight = flightRepository.findById(flightId)
-                .orElseThrow(() -> new RuntimeException("Flight not found"));
-
-        // Simpan jadwal lama
-        LocalDateTime oldDeparture = flight.getDepartureTime();
-        LocalDateTime oldArrival = flight.getArrivalTime();
-
-        // Validasi jadwal
-        if (!request.getDepartureTime().isBefore(request.getArrivalTime())) {
-            throw new RuntimeException("Departure time must be before arrival time");
-        }
-        if (request.getDepartureTime().isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("Departure time cannot be in the past");
-        }
-
-        // Cek overlapping airplane
-        if (isAirplaneOverlapping(flight.getAirplane().getId(), request.getDepartureTime(), request.getArrivalTime(), flightId)) {
-            throw new RuntimeException("Airplane is already scheduled for another flight during this time");
-        }
-
-        // Update flight attributes (kecuali ID, airline, airplane, origin/destination)
-        flight.setDepartureTime(request.getDepartureTime());
-        flight.setArrivalTime(request.getArrivalTime());
-        flight.setTerminal(request.getTerminal());
-        flight.setGate(request.getGate());
-        flight.setBaggageAllowance(request.getBaggageAllowance());
-        flight.setFacilities(request.getFacilities());
-
-        // Update classes
-        updateClassFlights(flight, request.getClasses());
-
-        // Update status
-        LocalDateTime now = LocalDateTime.now();
-
-        // Scheduled → Delayed jika departure baru lebih lambat
-        if (flight.getStatus() == 1 && request.getDepartureTime().isAfter(oldDeparture)) {
-            flight.setStatus(4); // Delayed
-        }
-
-        // Scheduled/Delayed → In Flight jika sekarang di antara departure dan arrival
-        if (now.isAfter(flight.getDepartureTime()) && now.isBefore(flight.getArrivalTime())) {
-            flight.setStatus(2); // In Flight
-        }
-
-        // In Flight → Finished jika sekarang sudah lewat arrival
-        if (now.isAfter(flight.getArrivalTime())) {
-            flight.setStatus(3); // Finished
-        }
-
-        // Simpan
-        Flight savedFlight = flightRepository.save(flight);
-        return mapToFlightResponse(savedFlight);
-    }
-
 
     private boolean isAirplaneOverlapping(String airplaneId, LocalDateTime departure, LocalDateTime arrival, String currentFlightId) {
         return flightRepository.findAll().stream()
@@ -391,13 +437,12 @@ public class FlightService {
     }
 
 
-    private void updateClassFlights(Flight flight, List<FlightCreateRequest.ClassFlightRequest> classRequests) {
+    private void updateClassFlights(Flight flight, List<ClassFlightRequest> classRequests) {
         List<ClassFlight> existingClasses = flight.getClasses();
 
-        // Remove classes yang dihapus (jika allowed)
         existingClasses.removeIf(cf -> classRequests.stream().noneMatch(req -> req.getClassType().equals(cf.getClassType())));
 
-        for (FlightCreateRequest.ClassFlightRequest req : classRequests) {
+        for (ClassFlightRequest req : classRequests) {
             ClassFlight cf = existingClasses.stream()
                     .filter(c -> c.getClassType().equals(req.getClassType()))
                     .findFirst()
@@ -413,15 +458,20 @@ public class FlightService {
                 cf.setAvailableSeats(req.getSeatCapacity() - bookedSeats);
                 cf.setPrice(req.getPrice());
             } else {
-                // Tambah class baru
                 ClassFlight newClass = ClassFlight.builder()
                         .flight(flight)
                         .classType(req.getClassType())
                         .seatCapacity(req.getSeatCapacity())
-                        .availableSeats(req.getSeatCapacity())
+                        .availableSeats(req.getSeatCapacity()) 
                         .price(req.getPrice())
-                        .classSeats(generateSeats(null, flight.getId(), req.getClassType(), req.getSeatCapacity()))
-                        .build();
+                        .build(); 
+
+                // generate seats
+                List<Seat> newSeats = generateSeats(newClass, flight.getId(), req.getClassType(), req.getSeatCapacity());
+
+                // set list kursi ke objek newClass
+                newClass.setClassSeats(newSeats);
+
                 existingClasses.add(newClass);
             }
         }

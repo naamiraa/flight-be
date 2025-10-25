@@ -1,6 +1,7 @@
-package apap.ti._5.flight_2306165931_be.Controller;
+package apap.ti._5.flight_2306165931_be.restcontroller; 
 
-
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -8,11 +9,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import apap.ti._5.flight_2306165931_be.Service.AirplaneService;
 import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirplaneResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
+import apap.ti._5.flight_2306165931_be.service.airplane.AirplaneService;
 
 import java.util.Date;
 import java.util.List;
@@ -23,7 +24,7 @@ import java.util.List;
 public class AirplaneController {
     
     private final AirplaneService airplaneService;
-    
+   
     @GetMapping("/all")
     public ResponseEntity<BaseResponseDTO<List<AirplaneResponse>>> getAllAirplanes(
             @RequestParam(required = false) String airlineId,
@@ -43,6 +44,7 @@ public class AirplaneController {
         ));
     }
     
+
     @GetMapping("/{id}")
     public ResponseEntity<BaseResponseDTO<AirplaneResponse>> getAirplaneById(@PathVariable String id) {
         try {
@@ -63,9 +65,29 @@ public class AirplaneController {
         }
     }
     
+    
     @PostMapping("/create")
-    public ResponseEntity<BaseResponseDTO<AirplaneResponse>> createAirplane(
-            @Valid @RequestBody AirplaneCreateRequest dto) {
+    public ResponseEntity<BaseResponseDTO<?>> createAirplane(
+            @Valid @RequestBody AirplaneCreateRequest dto,
+            BindingResult bindingResult 
+    ) {
+        
+        if (bindingResult.hasFieldErrors()) {
+            StringBuilder errorMessages = new StringBuilder();
+            List<FieldError> errors = bindingResult.getFieldErrors();
+            for (FieldError error : errors) {
+                errorMessages.append(error.getDefaultMessage()).append("; ");
+            }
+            String message = errorMessages.substring(0, errorMessages.length() - 2);
+
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new BaseResponseDTO<>(
+                    HttpStatus.BAD_REQUEST.value(),
+                    message, 
+                    new Date(),
+                    null
+            ));
+        }
+
         try {
             AirplaneResponse data = airplaneService.createAirplane(dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(new BaseResponseDTO<>(
@@ -84,10 +106,30 @@ public class AirplaneController {
         }
     }
     
+
     @PutMapping("/{id}/update")
-    public ResponseEntity<BaseResponseDTO<AirplaneResponse>> updateAirplane(
+    public ResponseEntity<BaseResponseDTO<?>> updateAirplane( 
             @PathVariable String id,
-            @Valid @RequestBody AirplaneUpdateRequest dto) {
+            @Valid @RequestBody AirplaneUpdateRequest dto,
+            BindingResult bindingResult 
+    ) {
+
+        if (bindingResult.hasFieldErrors()) {
+            StringBuilder errorMessages = new StringBuilder();
+            List<FieldError> errors = bindingResult.getFieldErrors();
+            for (FieldError error : errors) {
+                errorMessages.append(error.getDefaultMessage()).append("; ");
+            }
+            String message = errorMessages.substring(0, errorMessages.length() - 2);
+
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new BaseResponseDTO<>(
+                    HttpStatus.BAD_REQUEST.value(),
+                    message, 
+                    new Date(),
+                    null
+            ));
+        }
+
         try {
             dto.setId(id);
             AirplaneResponse data = airplaneService.updateAirplane(dto);
@@ -106,6 +148,8 @@ public class AirplaneController {
             ));
         }
     }
+    
+
     
     @PostMapping("/{id}/delete")
     public ResponseEntity<BaseResponseDTO<Void>> deleteAirplane(@PathVariable String id) {
@@ -127,6 +171,7 @@ public class AirplaneController {
         }
     }
 
+    
 
     @PostMapping("/{id}/activate")
     public ResponseEntity<BaseResponseDTO<Void>> activateAirplane(@PathVariable String id) {
@@ -147,5 +192,4 @@ public class AirplaneController {
             ));
         }
     }
-
 }

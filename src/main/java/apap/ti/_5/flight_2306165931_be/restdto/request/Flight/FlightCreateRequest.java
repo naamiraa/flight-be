@@ -4,10 +4,12 @@ import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import jakarta.validation.Valid;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+
+import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightRequest;
 
 @Data
 @NoArgsConstructor
@@ -49,22 +51,7 @@ public class FlightCreateRequest {
     private String facilities;
     
     @NotEmpty(message = "At least one class configuration is required")
+    @Valid
     private List<ClassFlightRequest> classes;
-    
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class ClassFlightRequest {
-        
-        @NotBlank(message = "Class type is required")
-        private String classType;
-        
-        @NotNull(message = "Seat capacity is required")
-        @Min(value = 1, message = "Seat capacity must be at least 1")
-        private Integer seatCapacity;
-        
-        @NotNull(message = "Price is required")
-        @DecimalMin(value = "0.01", message = "Price must be greater than 0")
-        private BigDecimal price;
-    }
+
 }

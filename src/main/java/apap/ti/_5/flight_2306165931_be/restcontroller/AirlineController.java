@@ -1,8 +1,8 @@
-package apap.ti._5.flight_2306165931_be.Controller;
+package apap.ti._5.flight_2306165931_be.restcontroller;
 
-import apap.ti._5.flight_2306165931_be.Service.AirlineService;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirlineResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
+import apap.ti._5.flight_2306165931_be.service.airline.AirlineService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

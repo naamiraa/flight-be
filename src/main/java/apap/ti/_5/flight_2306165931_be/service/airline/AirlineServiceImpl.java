@@ -1,6 +1,6 @@
-package apap.ti._5.flight_2306165931_be.Service;
+package apap.ti._5.flight_2306165931_be.service.airline;
 
-import apap.ti._5.flight_2306165931_be.Repository.AirlineRepository;
+import apap.ti._5.flight_2306165931_be.repository.AirlineRepository;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirlineResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

@@ -21,6 +21,10 @@ public class AirplaneUpdateRequest {
     @NotBlank(message = "Model cannot be empty")
     @Size(min = 3, max = 100, message = "Model must be between 3 and 100 characters")
     private String model;
+
+    @NotNull(message = "Seat capacity is required")
+    @Min(value = 1, message = "Seat capacity must be at least 1")
+    private Integer seatCapacity;
     
     @NotNull(message = "Manufacture year is required")
     @Min(value = 1900, message = "Manufacture year must be 1900 or later")

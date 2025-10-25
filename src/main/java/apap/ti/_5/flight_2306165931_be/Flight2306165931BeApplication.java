@@ -9,8 +9,8 @@ import org.springframework.boot.CommandLineRunner;
 import com.github.javafaker.Faker;
 import java.util.Locale;
 
-import apap.ti._5.flight_2306165931_be.Repository.AirlineRepository;
 import apap.ti._5.flight_2306165931_be.model.Airline;
+import apap.ti._5.flight_2306165931_be.repository.AirlineRepository;
 
 @SpringBootApplication
 @EnableJpaAuditing

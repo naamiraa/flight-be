@@ -1,7 +1,7 @@
-package apap.ti._5.flight_2306165931_be.Controller;
+package apap.ti._5.flight_2306165931_be.restcontroller;
 
-import apap.ti._5.flight_2306165931_be.Service.AirportService;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
+import apap.ti._5.flight_2306165931_be.service.airport.AirportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 

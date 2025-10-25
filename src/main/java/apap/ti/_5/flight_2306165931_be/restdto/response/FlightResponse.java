@@ -21,6 +21,10 @@ public class FlightResponse {
     private String airlineName;
     private String airplaneId;
     private String airplaneModel;
+
+    private Integer airplaneSeatCapacity;
+
+
     private String originAirportCode;
     private String originAirportName;
     private String originCity;
