@@ -7,6 +7,7 @@ import apap.ti._5.flight_2306165931_be.repository.FlightRepository;
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightRequest; 
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
+import apap.ti._5.flight_2306165931_be.restdto.response.FlightDetailResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
 import apap.ti._5.flight_2306165931_be.service.airport.AirportService;
 import lombok.RequiredArgsConstructor;
@@ -52,7 +53,7 @@ public class FlightServiceImpl implements FlightService {
     // }
 
 
-@Override
+    @Override
     public List<FlightResponse> getAllFlights(
             String origin,
             String destination,
@@ -84,7 +85,7 @@ public class FlightServiceImpl implements FlightService {
                              (f.getId() != null && f.getId().toLowerCase().contains(searchTerm)) ||
                              (f.getAirline() != null && f.getAirline().getName() != null && f.getAirline().getName().toLowerCase().contains(searchTerm)) )
                 // order by
-                .sorted(Comparator.comparing(Flight::getDepartureTime, Comparator.nullsLast(Comparator.naturalOrder()))) // Handle potential null departureTime
+                .sorted(Comparator.comparing(Flight::getDepartureTime, Comparator.nullsLast(Comparator.naturalOrder()))) 
                 .collect(Collectors.toList());
 
 
@@ -240,6 +241,141 @@ public class FlightServiceImpl implements FlightService {
         Flight savedFlight = flightRepository.save(flight);
         return mapToFlightResponse(savedFlight);
     }
+
+
+
+    @Override
+    public FlightDetailResponse getFlightDetail(String id) {
+        Flight flight = flightRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Flight not found"));
+
+        // Update status if needed
+        updateFlightStatusIfNeeded(flight);
+
+        return mapToFlightDetailResponse(flight);
+    }
+
+    private FlightDetailResponse mapToFlightDetailResponse(Flight flight) {
+        // Get airport details
+        AirportResponse origin = airportService.getAirportByCode(flight.getOriginAirportCode());
+        AirportResponse destination = airportService.getAirportByCode(flight.getDestinationAirportCode());
+        
+        // Calculate duration
+        Duration duration = Duration.between(flight.getDepartureTime(), flight.getArrivalTime());
+        long hours = duration.toHours();
+        long minutes = duration.toMinutes() % 60;
+        String durationStr = String.format("%dh %dm", hours, minutes);
+        
+        // Map status
+        String statusStr = getStatusString(flight.getStatus());
+        
+        // Map classes with seats
+        List<FlightDetailResponse.ClassFlightDetailDTO> classes = flight.getClasses().stream()
+                .map(cf -> {
+                    int bookedSeats = cf.getSeatCapacity() - cf.getAvailableSeats();
+                    double occupancyRate = (bookedSeats / (double) cf.getSeatCapacity()) * 100;
+                    
+                    // Map seats
+                    List<FlightDetailResponse.SeatDTO> seats = cf.getClassSeats().stream()
+                            .map(seat -> FlightDetailResponse.SeatDTO.builder()
+                                    .id(seat.getId())
+                                    .seatCode(seat.getSeatCode())
+                                    .isBooked(seat.getIsBooked())
+                                    .passengerName(seat.getPassenger() != null ? 
+                                        seat.getPassenger().getFullName() : null)
+                                    .build())
+                            .collect(Collectors.toList());
+                    
+                    return FlightDetailResponse.ClassFlightDetailDTO.builder()
+                            .id(cf.getId())
+                            .classType(cf.getClassType())
+                            .seatCapacity(cf.getSeatCapacity())
+                            .availableSeats(cf.getAvailableSeats())
+                            .bookedSeats(bookedSeats)
+                            .occupancyRate(occupancyRate)
+                            .price(cf.getPrice())
+                            .seats(seats)
+                            .build();
+                })
+                .collect(Collectors.toList());
+        
+        return FlightDetailResponse.builder()
+                .id(flight.getId())
+                .airlineId(flight.getAirline().getId())
+                .airlineName(flight.getAirline().getName())
+                .airplaneId(flight.getAirplane().getId())
+                .airplaneModel(flight.getAirplane().getModel())
+                .airplaneSeatCapacity(flight.getAirplane().getSeatCapacity())
+                .airplaneManufactureYear(flight.getAirplane().getManufactureYear())
+                .originAirportCode(flight.getOriginAirportCode())
+                .originAirportName(origin.getName())
+                .originCity(origin.getCity())
+                .originCountry(origin.getCountryName())
+                .destinationAirportCode(flight.getDestinationAirportCode())
+                .destinationAirportName(destination.getName())
+                .destinationCity(destination.getCity())
+                .destinationCountry(destination.getCountryName())
+                .departureTime(flight.getDepartureTime())
+                .arrivalTime(flight.getArrivalTime())
+                .duration(durationStr)
+                .terminal(flight.getTerminal())
+                .gate(flight.getGate())
+                .baggageAllowance(flight.getBaggageAllowance())
+                .facilities(flight.getFacilities())
+                .status(statusStr)
+                .isDeleted(flight.getIsDeleted())
+                .createdAt(flight.getCreatedAt())
+                .updatedAt(flight.getUpdatedAt())
+                .classes(classes)
+                .build();
+    }
+
+
+
+    @Override
+    public void cancelFlight(String flightId) {
+        Flight flight = flightRepository.findById(flightId)
+                .orElseThrow(() -> new RuntimeException("Flight not found"));
+        
+        // Validate flight status
+        if (flight.getStatus() == 2) { // In Flight
+            throw new RuntimeException("Cannot cancel a flight that is currently in progress");
+        }
+        
+        if (flight.getStatus() == 3) { // Finished
+            throw new RuntimeException("Cannot cancel a flight that has already finished");
+        }
+        
+        if (flight.getIsDeleted()) {
+            throw new RuntimeException("Flight is already cancelled");
+        }
+        
+        // Check for active bookings (Paid or Rescheduled)
+        long activeBookingsCount = flight.getBookings().stream()
+                .filter(b -> b.getStatus() == 1 || b.getStatus() == 3) // Paid or Rescheduled
+                .filter(b -> !b.getIsDeleted())
+                .count();
+        
+        if (activeBookingsCount > 0) {
+            throw new RuntimeException("Cannot cancel flight with " + activeBookingsCount + " active booking(s). Please handle bookings first.");
+        }
+        
+        // Cancel unpaid bookings automatically
+        flight.getBookings().stream()
+                .filter(b -> b.getStatus() == 0) // Unpaid
+                .filter(b -> !b.getIsDeleted())
+                .forEach(booking -> {
+                    booking.setStatus(2); // Cancelled
+                    booking.setIsDeleted(true);
+                });
+        
+        // Update flight status to Cancelled and soft delete
+        flight.setStatus(5); // Cancelled
+        flight.setIsDeleted(true);
+        
+        flightRepository.save(flight);
+    }
+
 
 
 

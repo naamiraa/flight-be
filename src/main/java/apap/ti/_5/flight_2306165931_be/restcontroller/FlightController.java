@@ -5,6 +5,7 @@ import org.springframework.validation.FieldError;
 
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
+import apap.ti._5.flight_2306165931_be.restdto.response.FlightDetailResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
 import apap.ti._5.flight_2306165931_be.service.flight.FlightService;
 import jakarta.validation.Valid;
@@ -53,16 +54,43 @@ public class FlightController {
         }
     }
 
-    // --- getFlightById ---
+    // // --- getFlightById ---
+    // @GetMapping("/{id}")
+    // public ResponseEntity<BaseResponseDTO<FlightResponse>> getFlightById(@PathVariable String id) {
+    //     try {
+    //         FlightResponse flight = flightService.getFlightById(id);
+    //         return ResponseEntity.ok(new BaseResponseDTO<>(HttpStatus.OK.value(), "Success", new Date(), flight));
+    //     } catch (RuntimeException e) {
+    //         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new BaseResponseDTO<>(HttpStatus.NOT_FOUND.value(), e.getMessage(), new Date(), null));
+    //     }
+    // }
+
+
+
     @GetMapping("/{id}")
-    public ResponseEntity<BaseResponseDTO<FlightResponse>> getFlightById(@PathVariable String id) {
+    public ResponseEntity<BaseResponseDTO<FlightDetailResponse>> getFlightDetail(@PathVariable String id) {
         try {
-            FlightResponse flight = flightService.getFlightById(id);
-            return ResponseEntity.ok(new BaseResponseDTO<>(HttpStatus.OK.value(), "Success", new Date(), flight));
+            FlightDetailResponse flight = flightService.getFlightDetail(id);
+            return ResponseEntity.ok(new BaseResponseDTO<>(
+                    HttpStatus.OK.value(),
+                    "Success",
+                    new Date(),
+                    flight
+            ));
         } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new BaseResponseDTO<>(HttpStatus.NOT_FOUND.value(), e.getMessage(), new Date(), null));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new BaseResponseDTO<>(
+                            HttpStatus.NOT_FOUND.value(),
+                            e.getMessage(),
+                            new Date(),
+                            null
+                    ));
         }
     }
+
+
+
+
 
     // --- createFlight  ---
     @PostMapping("/create")
@@ -152,6 +180,30 @@ public class FlightController {
                     new Date(),
                     null
             ));
+        }
+    }
+
+
+
+
+    @PostMapping("/{id}/delete")
+    public ResponseEntity<BaseResponseDTO<Void>> cancelFlight(@PathVariable String id) {
+        try {
+            flightService.cancelFlight(id);
+            return ResponseEntity.ok(new BaseResponseDTO<>(
+                    HttpStatus.OK.value(),
+                    "Flight cancelled successfully",
+                    new Date(),
+                    null
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new BaseResponseDTO<>(
+                            HttpStatus.BAD_REQUEST.value(),
+                            e.getMessage(),
+                            new Date(),
+                            null
+                    ));
         }
     }
 }
