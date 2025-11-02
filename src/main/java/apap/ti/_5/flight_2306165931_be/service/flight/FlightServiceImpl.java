@@ -222,22 +222,21 @@ public class FlightServiceImpl implements FlightService {
         // Update status
         LocalDateTime now = LocalDateTime.now();
 
-        // Scheduled → Delayed jika departure baru lebih lambat
+        // Scheduled -> Delayed jika departure baru lebih lambat
         if (flight.getStatus() == 1 && request.getDepartureTime().isAfter(oldDeparture)) {
             flight.setStatus(4); // Delayed
         }
 
-        // Scheduled/Delayed → In Flight jika sekarang di antara departure dan arrival
+        // Scheduled/Delayed -> In Flight jika sekarang di antara departure dan arrival
         if (now.isAfter(flight.getDepartureTime()) && now.isBefore(flight.getArrivalTime())) {
             flight.setStatus(2); // In Flight
         }
 
-        // In Flight → Finished jika sekarang sudah lewat arrival
+        // In Flight -> Finished jika sekarang sudah lewat arrival
         if (now.isAfter(flight.getArrivalTime())) {
             flight.setStatus(3); // Finished
         }
 
-        // Simpan
         Flight savedFlight = flightRepository.save(flight);
         return mapToFlightResponse(savedFlight);
     }

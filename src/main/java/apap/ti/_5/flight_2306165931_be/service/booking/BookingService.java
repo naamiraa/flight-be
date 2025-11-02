@@ -1,0 +1,23 @@
+package apap.ti._5.flight_2306165931_be.service.booking;
+
+import java.util.List;
+
+import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingCreateRequest;
+import apap.ti._5.flight_2306165931_be.restdto.response.BookingResponse;
+
+public interface BookingService {
+    
+
+    List<BookingResponse> getAllBookings(
+            String flightNumber,
+            Integer status,
+            String email,
+            Boolean isDeleted,
+            String search);
+
+    BookingResponse getBookingById(String id);
+
+    BookingResponse createBooking(BookingCreateRequest request);
+
+    // void cancelBooking(String bookingId);
+}

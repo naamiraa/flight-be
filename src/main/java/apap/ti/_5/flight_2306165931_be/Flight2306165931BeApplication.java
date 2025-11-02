@@ -23,18 +23,18 @@ public class Flight2306165931BeApplication {
     @Bean
     public CommandLineRunner createDummyData(AirlineRepository airlineRepository) {
         return args -> {
-            System.out.println("✈ Generating dummy airlines...");
+            System.out.println("Generating dummy airlines...");
             Faker faker = new Faker(Locale.ENGLISH);
 
             // seed 10 airlines dummy
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < 2; i++) {
                 String code = faker.aviation().airport() 
                         .replaceAll("[^A-Z]", "")
                         .substring(0, 2)
                         .toUpperCase();
 
                 Airline airline = Airline.builder()
-                        .id(code + i) // biar unik
+                        .id(code + i) 
                         .name(faker.company().name() + " Airlines")
                         .country(faker.country().name())
                         .build();
@@ -42,7 +42,7 @@ public class Flight2306165931BeApplication {
                 airlineRepository.save(airline);
             }
 
-            System.out.println("✅ Dummy airline generation complete.");
+            System.out.println("Dummy airline generation complete.");
         };
     }
 }

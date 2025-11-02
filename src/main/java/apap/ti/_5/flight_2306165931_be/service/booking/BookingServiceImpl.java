@@ -1,0 +1,349 @@
+package apap.ti._5.flight_2306165931_be.service.booking;
+
+import apap.ti._5.flight_2306165931_be.repository.*;
+import apap.ti._5.flight_2306165931_be.model.*;
+import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingCreateRequest;
+import apap.ti._5.flight_2306165931_be.restdto.response.BookingResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class BookingServiceImpl implements BookingService{
+    
+    private final BookingRepository bookingRepository;
+    private final FlightRepository flightRepository;
+    private final ClassFlightRepository classFlightRepository;
+    private final SeatRepository seatRepository;
+    private final PassengerRepository passengerRepository;
+    private final BookingPassengerRepository bookingPassengerRepository;
+    
+@Override
+public List<BookingResponse> getAllBookings(
+        String flightNumber,
+        Integer status,
+        String email,
+        Boolean isDeleted,
+        String search) {
+
+    // Ambil semua bookings dulu dari repository
+    List<Booking> allBookings = bookingRepository.findAll();
+
+    final Boolean effectiveIsDeleted = (isDeleted != null) ? isDeleted : null;
+    final String searchTerm = (search != null && !search.trim().isEmpty()) ? search.trim().toLowerCase() : null;
+
+    List<Booking> filteredBookings = allBookings.stream()
+            // filter flightNumber
+            .filter(b -> flightNumber == null || flightNumber.trim().isEmpty() ||
+                    (b.getFlight() != null && b.getFlight().getId() != null &&
+                            b.getFlight().getId().toLowerCase().contains(flightNumber.toLowerCase())))
+
+            // filter status
+            .filter(b -> status == null || (b.getStatus() != null && b.getStatus().equals(status)))
+
+            // filter email
+            .filter(b -> email == null || email.trim().isEmpty() ||
+                    (b.getContactEmail() != null && b.getContactEmail().toLowerCase().contains(email.toLowerCase())))
+
+            // filter isDeleted
+            .filter(b -> effectiveIsDeleted == null ||
+                    (b.getIsDeleted() != null && b.getIsDeleted().equals(effectiveIsDeleted)))
+
+            // filter search (bebas: bisa cari id, email, phone)
+            .filter(b -> searchTerm == null ||
+                    (b.getId() != null && b.getId().toLowerCase().contains(searchTerm)) ||
+                    (b.getContactEmail() != null && b.getContactEmail().toLowerCase().contains(searchTerm)) ||
+                    (b.getContactPhone() != null && b.getContactPhone().toLowerCase().contains(searchTerm)))
+
+            // urutkan dari yang terbaru
+            .sorted(Comparator.comparing(Booking::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+            .collect(Collectors.toList());
+
+    // konversi ke response DTO
+    return filteredBookings.stream()
+            .map(this::mapToBookingResponse)
+            .collect(Collectors.toList());
+}
+    @Override
+    public BookingResponse getBookingById(String id) {
+        Booking booking = bookingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+        return mapToBookingResponse(booking);
+    }
+  
+    @Override
+    public BookingResponse createBooking(BookingCreateRequest request) {
+        
+        // Validasi Flight & Class Flight 
+        Flight flight = flightRepository.findById(request.getFlightId())
+                .orElseThrow(() -> new RuntimeException("Flight not found: " + request.getFlightId()));
+        
+        if (flight.getStatus() != 1) { // 1 = Scheduled
+            throw new RuntimeException("Can only book scheduled flights. Current status: " + getStatusString(flight.getStatus()));
+        }
+        if (flight.getIsDeleted()) {
+            throw new RuntimeException("Cannot book a cancelled flight");
+        }
+        
+        ClassFlight classFlight = classFlightRepository.findById(request.getClassFlightId())
+                .orElseThrow(() -> new RuntimeException("Class Flight not found: " + request.getClassFlightId()));
+        if (!classFlight.getFlight().getId().equals(flight.getId())) {
+            throw new RuntimeException("Class Flight " + classFlight.getId() + " does not belong to Flight " + flight.getId());
+        }
+
+        // count passengerCount DARI LIST 
+        int passengerCount = request.getPassengers().size();
+        
+        // Validasi available seats 
+        long availableCount = seatRepository.countByClassFlightIdAndIsBookedFalse(request.getClassFlightId());
+        if (availableCount < passengerCount) { // <-- PERBAIKAN 2
+            throw new RuntimeException("Not enough available seats. Available: " + availableCount + ", Requested: " + passengerCount);
+        }
+
+
+        // Validasi Seat Codes
+        List<String> seatCodes = request.getPassengers().stream()
+                                        .map(BookingCreateRequest.PassengerRequest::getSeatCode)
+                                        .collect(Collectors.toList());
+        
+        if (seatCodes.size() != seatCodes.stream().distinct().count()) {
+            throw new RuntimeException("Duplicate seat codes detected");
+        }
+        
+        for (String seatCode : seatCodes) {
+            Seat seat = seatRepository.findBySeatCode(seatCode);
+            if (seat == null) { throw new RuntimeException("Seat not found: " + seatCode); }
+            if (seat.getIsBooked()) { throw new RuntimeException("Seat already booked: " + seatCode); }
+            if (!seat.getClassFlight().getId().equals(classFlight.getId())) {
+                throw new RuntimeException("Seat " + seatCode + " does not belong to selected class");
+            }
+        }
+        
+        // Generate Booking ID & Total Price
+        String bookingId = generateBookingId(flight);
+        BigDecimal totalPrice = classFlight.getPrice().multiply(BigDecimal.valueOf(passengerCount));
+
+        // Buat Booking
+        Booking booking = Booking.builder()
+                .id(bookingId)
+                .flight(flight)
+                .classFlight(classFlight)
+                .contactEmail(request.getContactEmail())
+                .contactPhone(request.getContactPhone())
+                .passengerCount(passengerCount)
+                .status(1) // Unpaid
+                .totalPrice(totalPrice)
+                .isDeleted(false)
+                .bookingPassengers(new ArrayList<>()) // list join table
+                .build();
+        
+        // Simpan Booking 
+        Booking savedBooking = bookingRepository.save(booking);
+        
+        //Loop PassengerRequest, Buat Passenger, Link Seat, Buat Link Join Table
+        for (BookingCreateRequest.PassengerRequest pr : request.getPassengers()) {
+            
+            // Buat Penumpang Baru 
+            Passenger passenger = Passenger.builder()
+                    .fullName(pr.getFullName())
+                    .birthDate(pr.getBirthDate())
+                    .gender(pr.getGender())
+                    .idPassport(pr.getIdPassport())
+                    .build();
+            Passenger savedPassenger = passengerRepository.save(passenger);
+            
+            // Assign seat
+            Seat seat = seatRepository.findBySeatCode(pr.getSeatCode());
+            seat.setPassenger(savedPassenger);
+            seat.setIsBooked(true);
+            seatRepository.save(seat);
+
+            // Simpan relasi ke tabel booking_passenger 
+            BookingPassenger bpLink = BookingPassenger.builder()
+                    .booking(savedBooking)
+                    .passenger(savedPassenger)
+                    .build();
+
+
+            savedBooking.getBookingPassengers().add(bpLink);
+        }
+        
+        // pdate available seats
+        long remainingSeats = seatRepository.countByClassFlightIdAndIsBookedFalse(request.getClassFlightId());
+        classFlight.setAvailableSeats((int) remainingSeats);
+        classFlightRepository.save(classFlight);
+        
+        return mapToBookingResponse(savedBooking); 
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    
+    // // CANCEL BOOKING
+    // @Override
+    // public void cancelBooking(String bookingId) {
+    //     Booking booking = bookingRepository.findById(bookingId)
+    //             .orElseThrow(() -> new RuntimeException("Booking not found"));
+        
+    //     // Validate status
+    //     if (booking.getStatus() == 3) { // Already Cancelled
+    //         throw new RuntimeException("Booking is already cancelled");
+    //     }
+        
+    //     if (booking.getStatus() == 4) { // Rescheduled
+    //         throw new RuntimeException("Cannot cancel rescheduled booking");
+    //     }
+        
+    //     // Validate flight status
+    //     Flight flight = booking.getFlight();
+    //     if (flight.getStatus() == 2) { // In Flight
+    //         throw new RuntimeException("Cannot cancel booking for in-flight flight");
+    //     }
+        
+    //     if (flight.getStatus() == 3) { // Finished
+    //         throw new RuntimeException("Cannot cancel booking for finished flight");
+    //     }
+        
+    //     // Release seats
+    //     for (Passenger passenger : booking.getPassengers()) {
+    //         List<Seat> seats = passenger.getSeatsList();
+    //         for (Seat seat : seats) {
+    //             seat.setPassenger(null);
+    //             seat.setIsBooked(false);
+    //             seatRepository.save(seat);
+    //         }
+    //     }
+        
+    //     // Update available seats
+    //     ClassFlight classFlight = booking.getClassFlight();
+    //     classFlight.setAvailableSeats(classFlight.getAvailableSeats() + booking.getPassengerCount());
+    //     classFlightRepository.save(classFlight);
+        
+    //     // Cancel booking
+    //     booking.setStatus(3); // Cancelled
+    //     booking.setIsDeleted(true);
+    //     bookingRepository.save(booking);
+    // }
+    
+    // private String generateBookingId(Flight flight) {
+    //     String prefix = String.format("%s-%s-%s",
+    //         flight.getId(),
+    //         flight.getOriginAirportCode(),
+    //         flight.getDestinationAirportCode()
+    //     );
+        
+    //     long count = bookingRepository.countByFlight_IdStartingWith(prefix);
+    //     return String.format("%s-%03d", prefix, count + 1);
+    // }
+
+
+    private String generateBookingId(Flight flight) {
+        String prefix = String.format("%s-%s-%s-", // <-- TAMBAHKAN strip (-) di akhir
+            flight.getId(),
+            flight.getOriginAirportCode(),
+            flight.getDestinationAirportCode()
+        );
+        
+        // --- PERBAIKI LOGIKA COUNT DI SINI ---
+        // Hitung berapa banyak booking yang ID-nya sudah diawali prefix ini
+        long count = bookingRepository.countByIdStartingWith(prefix); 
+        
+        // ID baru adalah count + 1
+        return String.format("%s%03d", prefix, count + 1); 
+    }
+    
+    private BookingResponse mapToBookingResponse(Booking booking) {
+        Flight flight = booking.getFlight();
+        
+        // 1. Ambil list dari JOIN TABLE (Pola B), bukan dari relasi Pola A
+    List<BookingResponse.PassengerDTO> passengers = booking.getBookingPassengers().stream()
+            .map(bp -> { // 'bp' adalah objek BookingPassenger
+                
+                // 2. Ambil Penumpang dari objek join table
+                Passenger p = bp.getPassenger(); 
+                
+                // 3. Cari SeatCode yang benar
+                // Kita cari di list kursi milik penumpang (p.getSeatsList()),
+                // kursi mana yang flight-nya sama dengan flight di booking ini.
+                String seatCode = p.getSeatsList().stream()
+                        .filter(seat -> seat.getClassFlight() != null && 
+                                       seat.getClassFlight().getFlight() != null &&
+                                       seat.getClassFlight().getFlight().getId().equals(flight.getId()))
+                        .findFirst() // Ambil kursi pertama yang cocok
+                        .map(Seat::getSeatCode) // Ambil kodenya
+                        .orElse("-"); // Default jika tidak ketemu
+
+                return BookingResponse.PassengerDTO.builder()
+                        .id(p.getId())
+                        .fullName(p.getFullName())
+                        .birthDate(p.getBirthDate())
+                        .gender(getGenderString(p.getGender()))
+                        .idPassport(p.getIdPassport())
+                        .seatCode(seatCode) // Gunakan seatCode yang ditemukan
+                        .build();
+            })
+            .collect(Collectors.toList());
+        
+        return BookingResponse.builder()
+                .id(booking.getId())
+                .flightId(flight.getId())
+                .flightNumber(flight.getId())
+                .originAirportCode(flight.getOriginAirportCode())
+                .destinationAirportCode(flight.getDestinationAirportCode())
+                .classType(booking.getClassFlight().getClassType())
+                .contactEmail(booking.getContactEmail())
+                .contactPhone(booking.getContactPhone())
+                .passengerCount(booking.getPassengerCount())
+                .status(getStatusString(booking.getStatus()))
+                .totalPrice(booking.getTotalPrice())
+                .departureTime(flight.getDepartureTime())
+                .createdAt(booking.getCreatedAt())
+                .updatedAt(booking.getUpdatedAt())
+                .passengers(passengers)
+                .build();
+    }
+    
+    private String getStatusString(Integer status) {
+        switch (status) {
+            case 1: return "Unpaid";
+            case 2: return "Paid";
+            case 3: return "Cancelled";
+            case 4: return "Rescheduled";
+            default: return "Unknown";
+        }
+    }
+    
+    private String getGenderString(Integer gender) {
+        switch (gender) {
+            case 1: return "Male";
+            case 2: return "Female";
+            case 3: return "Other";
+            default: return "Unknown";
+        }
+    }
+}
