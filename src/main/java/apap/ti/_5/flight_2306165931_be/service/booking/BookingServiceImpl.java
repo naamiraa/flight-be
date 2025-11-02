@@ -104,7 +104,6 @@ public List<BookingResponse> getAllBookings(
         int passengerCount = request.getPassengers().size();
         
         // Validasi available seats 
-        // Panggil method count yang benar (dengan _Id)
             long availableCount = seatRepository.countByClassFlight_IdAndIsBookedFalse(request.getClassFlightId());
             if (availableCount < passengerCount) { 
                 throw new RuntimeException("Not enough available seats. Available: " + availableCount + ", Requested: " + passengerCount);
@@ -141,9 +140,6 @@ public List<BookingResponse> getAllBookings(
                 .orElseThrow(() -> new RuntimeException("Seat " + pr.getSeatCode() + " not found in class " + classFlight.getClassType()));
 
             if (seat.getIsBooked()) { throw new RuntimeException("Seat already booked: " + pr.getSeatCode()); }
-            // if (!seat.getClassFlight().getId().equals(classFlight.getId())) {
-            //     throw new RuntimeException("Seat " + pr.getSeatCode() + " does not belong to selected class");
-            // }
         }
         
         // Generate Booking ID & Total Price
@@ -173,7 +169,7 @@ public List<BookingResponse> getAllBookings(
                 
                 // assign seat
                 Seat seat = seatRepository.findBySeatCodeAndClassFlight(pr.getSeatCode(), classFlight)
-                .orElseThrow(() -> new RuntimeException("Seat not found: " + pr.getSeatCode())); // Seharusnya aman
+                .orElseThrow(() -> new RuntimeException("Seat not found: " + pr.getSeatCode())); 
                 
                 seat.setPassenger(savedPassenger);
                 seat.setIsBooked(true);
@@ -197,59 +193,60 @@ public List<BookingResponse> getAllBookings(
     }
 
 
+    @Override
+    public void cancelBooking(String bookingId) {
+        
+        // validate BOOKING!!
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+        
+        // Validasi Status Booking
+        if (booking.getStatus() == 3) { // 3 = Cancelled
+            throw new RuntimeException("Booking is already cancelled");
+        }
+        if (booking.getStatus() == 4) { // 4 = Rescheduled
+            throw new RuntimeException("Cannot cancel a rescheduled booking");
+        }
+
+        // validasi FLIGHT
+        Flight flight = booking.getFlight();
+        
+        // Validasi Status Flight
+        if (flight.getStatus() == 2) { // 2 = In Flight
+            throw new RuntimeException("Cannot cancel booking: flight is in-flight");
+        }
+        if (flight.getStatus() == 3) { // 3 = Finished
+            throw new RuntimeException("Cannot cancel booking: flight is finished");
+        }
+
+        // release bangku
+        ClassFlight classFlight = booking.getClassFlight();
+        List<Seat> seatsToRelease = new ArrayList<>();
+
+        // Loop melalui semua penumpang di booking ini
+        for (BookingPassenger bp : booking.getBookingPassengers()) {
+            // Cari semua kursi yang dipegang penumpang ini DI FLIGHT INI
+            // (Kita pakai List untuk menangani data korup jika ada)
+            List<Seat> oldSeats = seatRepository.findSeatsByPassengerAndFlight(bp.getPassenger(), flight);
+            
+            for (Seat oldSeat : oldSeats) {
+                oldSeat.setPassenger(null);  // Hapus relasi dari Seat ke Passenger
+                oldSeat.setIsBooked(false); // flag kursi sebagai tersedia
+                seatsToRelease.add(oldSeat);
+            }
+        }
+        seatRepository.saveAll(seatsToRelease); 
+
+        // update avail seats count
+        updateAvailableSeatCount(classFlight); 
+
+        // soft delete
+        booking.setStatus(3); // 3 = Cancelled
+        booking.setIsDeleted(true);
+        bookingRepository.save(booking);
 
 
-
-
-    
-    // // CANCEL BOOKING
-    // @Override
-    // public void cancelBooking(String bookingId) {
-    //     Booking booking = bookingRepository.findById(bookingId)
-    //             .orElseThrow(() -> new RuntimeException("Booking not found"));
-        
-    //     // Validate status
-    //     if (booking.getStatus() == 3) { // Already Cancelled
-    //         throw new RuntimeException("Booking is already cancelled");
-    //     }
-        
-    //     if (booking.getStatus() == 4) { // Rescheduled
-    //         throw new RuntimeException("Cannot cancel rescheduled booking");
-    //     }
-        
-    //     // Validate flight status
-    //     Flight flight = booking.getFlight();
-    //     if (flight.getStatus() == 2) { // In Flight
-    //         throw new RuntimeException("Cannot cancel booking for in-flight flight");
-    //     }
-        
-    //     if (flight.getStatus() == 3) { // Finished
-    //         throw new RuntimeException("Cannot cancel booking for finished flight");
-    //     }
-        
-    //     // Release seats
-    //     for (Passenger passenger : booking.getPassengers()) {
-    //         List<Seat> seats = passenger.getSeatsList();
-    //         for (Seat seat : seats) {
-    //             seat.setPassenger(null);
-    //             seat.setIsBooked(false);
-    //             seatRepository.save(seat);
-    //         }
-    //     }
-        
-    //     // Update available seats
-    //     ClassFlight classFlight = booking.getClassFlight();
-    //     classFlight.setAvailableSeats(classFlight.getAvailableSeats() + booking.getPassengerCount());
-    //     classFlightRepository.save(classFlight);
-        
-    //     // Cancel booking
-    //     booking.setStatus(3); // Cancelled
-    //     booking.setIsDeleted(true);
-    //     bookingRepository.save(booking);
-    // }
-
-
-
+    }
 
 
 
@@ -369,7 +366,6 @@ public List<BookingResponse> getAllBookings(
         classFlight.setAvailableSeats((int) remainingSeats);
         classFlightRepository.save(classFlight);
     }
-
 
 
 

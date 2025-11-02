@@ -96,27 +96,25 @@ public class BookingController {
                     ));
         }
     }
-    
-    // @PostMapping("/{id}/cancel")
-    // public ResponseEntity<BaseResponseDTO<Void>> cancelBooking(@PathVariable String id) {
-    //     try {
-    //         bookingService.cancelBooking(id);
-    //         return ResponseEntity.ok(new BaseResponseDTO<>(
-    //                 HttpStatus.OK.value(),
-    //                 "Booking cancelled successfully",
-    //                 new Date(),
-    //                 null
-    //         ));
-    //     } catch (RuntimeException e) {
-    //         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-    //                 .body(new BaseResponseDTO<>(
-    //                         HttpStatus.BAD_REQUEST.value(),
-    //                         e.getMessage(),
-    //                         new Date(),
-    //                         null
-    //                 ));
-    //     }
-    // }
+        
+    @PostMapping("/{id}/delete")
+        public ResponseEntity<BaseResponseDTO<Void>> cancelBooking(@PathVariable("id") String id) {
+            try {
+                bookingService.cancelBooking(id);
+                return ResponseEntity.ok(new BaseResponseDTO<>(
+                        HttpStatus.OK.value(), 
+                        "Booking cancelled successfully", 
+                        new Date(), 
+                        null));
+            } catch (RuntimeException e) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(new BaseResponseDTO<>(
+                                HttpStatus.BAD_REQUEST.value(), 
+                                e.getMessage(), 
+                                new Date(), 
+                                null));
+            }
+    }
 
 
 

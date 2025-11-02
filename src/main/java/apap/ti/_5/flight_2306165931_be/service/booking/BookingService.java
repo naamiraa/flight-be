@@ -20,7 +20,7 @@ public interface BookingService {
 
     BookingResponse createBooking(BookingCreateRequest request);
 
-    // void cancelBooking(String bookingId);
+    void cancelBooking(String bookingId);
 
     BookingResponse updateBooking(String bookingId, BookingUpdateRequest request);
 }
