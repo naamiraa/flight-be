@@ -5,8 +5,10 @@ import org.springframework.validation.FieldError;
 
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
+import apap.ti._5.flight_2306165931_be.restdto.response.ClassFlightResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightDetailResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
+import apap.ti._5.flight_2306165931_be.service.classflight.ClassFlightService;
 import apap.ti._5.flight_2306165931_be.service.flight.FlightService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import java.util.List;
 public class FlightController {
 
     private final FlightService flightService;
+    private final ClassFlightService classFlightService;
 
     @GetMapping("/all")
     public ResponseEntity<BaseResponseDTO<List<FlightResponse>>> getAllFlights(
@@ -200,6 +203,45 @@ public class FlightController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new BaseResponseDTO<>(
                             HttpStatus.BAD_REQUEST.value(),
+                            e.getMessage(),
+                            new Date(),
+                            null
+                    ));
+        }
+    }
+
+
+
+
+
+
+
+
+    @GetMapping("/{flightId}/classes")
+    public ResponseEntity<BaseResponseDTO<List<ClassFlightResponseDTO>>> getClassesForFlight(
+            @PathVariable("flightId") String flightId) {
+        
+        try {
+            List<ClassFlightResponseDTO> classes = classFlightService.getClassesByFlightId(flightId);
+            
+            return ResponseEntity.ok(new BaseResponseDTO<>(
+                    HttpStatus.OK.value(),
+                    classes.isEmpty() ? "No classes found for this flight" : "Success",
+                    new Date(),
+                    classes
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new BaseResponseDTO<>(
+                            HttpStatus.NOT_FOUND.value(),
+                            e.getMessage(),
+                            new Date(),
+                            null
+                    ));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new BaseResponseDTO<>(
+                            HttpStatus.INTERNAL_SERVER_ERROR.value(),
                             e.getMessage(),
                             new Date(),
                             null

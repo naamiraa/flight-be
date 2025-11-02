@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -54,17 +55,5 @@ public class FlightResponse {
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime updatedAt;
     
-    private List<ClassFlightDTO> classes;
-    
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    @Builder
-    public static class ClassFlightDTO {
-        private Integer id;
-        private String classType;
-        private Integer seatCapacity;
-        private Integer availableSeats;
-        private BigDecimal price;
-    }
+    private List<ClassFlightResponseDTO> classes;
 }

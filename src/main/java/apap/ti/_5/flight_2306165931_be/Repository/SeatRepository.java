@@ -17,4 +17,11 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
 
     long countByClassFlightIdAndIsBookedFalse(Integer classFlightId);
 
+
+    /**
+     * Mengambil SEMUA kursi (booked atau tidak) 
+     * berdasarkan ID ClassFlight.
+     */
+    List<Seat> findByClassFlight_Id(Integer classFlightId);
+
 }

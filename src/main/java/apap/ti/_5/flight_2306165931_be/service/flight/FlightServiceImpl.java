@@ -7,6 +7,7 @@ import apap.ti._5.flight_2306165931_be.repository.FlightRepository;
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightRequest; 
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
+import apap.ti._5.flight_2306165931_be.restdto.response.ClassFlightResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightDetailResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
 import apap.ti._5.flight_2306165931_be.service.airport.AirportService;
@@ -508,8 +509,8 @@ public class FlightServiceImpl implements FlightService {
         String statusStr = getStatusString(flight.getStatus());
         
         // Map classes
-        List<FlightResponse.ClassFlightDTO> classes = flight.getClasses().stream()
-                .map(cf -> FlightResponse.ClassFlightDTO.builder()
+        List<ClassFlightResponseDTO> classes = flight.getClasses().stream()
+                .map(cf -> ClassFlightResponseDTO.builder()
                         .id(cf.getId())
                         .classType(cf.getClassType())
                         .seatCapacity(cf.getSeatCapacity())
