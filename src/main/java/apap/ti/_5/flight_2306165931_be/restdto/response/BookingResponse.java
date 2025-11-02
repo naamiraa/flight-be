@@ -22,15 +22,23 @@ public class BookingResponse {
     private String flightNumber;
     private String originAirportCode;
     private String destinationAirportCode;
+
     private String classType;
     private String contactEmail;
     private String contactPhone;
+
+    private String airlineName;
+    private String aircraftType;
+
     private Integer passengerCount;
     private String status;
     private BigDecimal totalPrice;
     
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime departureTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    private LocalDateTime arrivalTime;
     
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime createdAt;
@@ -39,6 +47,12 @@ public class BookingResponse {
     private LocalDateTime updatedAt;
     
     private List<PassengerDTO> passengers;
+
+
+    private String terminal;
+    private String gate;
+    private Integer baggageAllowance;
+    private String flightStatus;
     
     @Data
     @NoArgsConstructor
