@@ -3,6 +3,7 @@ package apap.ti._5.flight_2306165931_be.service.booking;
 import apap.ti._5.flight_2306165931_be.repository.*;
 import apap.ti._5.flight_2306165931_be.model.*;
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingCreateRequest;
+import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.BookingResponse;
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.PassengerBookingRequest;
 import lombok.RequiredArgsConstructor;
@@ -103,11 +104,11 @@ public List<BookingResponse> getAllBookings(
         int passengerCount = request.getPassengers().size();
         
         // Validasi available seats 
-        long availableCount = seatRepository.countByClassFlightIdAndIsBookedFalse(request.getClassFlightId());
-        if (availableCount < passengerCount) { // 
-            throw new RuntimeException("Not enough available seats. Available: " + availableCount + ", Requested: " + passengerCount);
-        }
-
+        // Panggil method count yang benar (dengan _Id)
+            long availableCount = seatRepository.countByClassFlight_IdAndIsBookedFalse(request.getClassFlightId());
+            if (availableCount < passengerCount) { 
+                throw new RuntimeException("Not enough available seats. Available: " + availableCount + ", Requested: " + passengerCount);
+            }
 
         List<String> seatCodes = new ArrayList<>();
         List<String> passengerIds = new ArrayList<>();
@@ -136,12 +137,13 @@ public List<BookingResponse> getAllBookings(
             passengerList.add(passenger); 
 
             // validasi Seat
-            Seat seat = seatRepository.findBySeatCode(pr.getSeatCode());
-            if (seat == null) { throw new RuntimeException("Seat not found: " + pr.getSeatCode()); }
+            Seat seat = seatRepository.findBySeatCodeAndClassFlight(pr.getSeatCode(), classFlight)
+                .orElseThrow(() -> new RuntimeException("Seat " + pr.getSeatCode() + " not found in class " + classFlight.getClassType()));
+
             if (seat.getIsBooked()) { throw new RuntimeException("Seat already booked: " + pr.getSeatCode()); }
-            if (!seat.getClassFlight().getId().equals(classFlight.getId())) {
-                throw new RuntimeException("Seat " + pr.getSeatCode() + " does not belong to selected class");
-            }
+            // if (!seat.getClassFlight().getId().equals(classFlight.getId())) {
+            //     throw new RuntimeException("Seat " + pr.getSeatCode() + " does not belong to selected class");
+            // }
         }
         
         // Generate Booking ID & Total Price
@@ -170,7 +172,9 @@ public List<BookingResponse> getAllBookings(
                 Passenger savedPassenger = passengerRepository.findById(pr.getPassengerId()).get();
                 
                 // assign seat
-                Seat seat = seatRepository.findBySeatCode(pr.getSeatCode());
+                Seat seat = seatRepository.findBySeatCodeAndClassFlight(pr.getSeatCode(), classFlight)
+                .orElseThrow(() -> new RuntimeException("Seat not found: " + pr.getSeatCode())); // Seharusnya aman
+                
                 seat.setPassenger(savedPassenger);
                 seat.setIsBooked(true);
                 seatRepository.save(seat);
@@ -185,7 +189,7 @@ public List<BookingResponse> getAllBookings(
             }
         
         // pdate available seats
-        long remainingSeats = seatRepository.countByClassFlightIdAndIsBookedFalse(request.getClassFlightId());
+        long remainingSeats = seatRepository.countByClassFlight_IdAndIsBookedFalse(classFlight.getId());
         classFlight.setAvailableSeats((int) remainingSeats);
         classFlightRepository.save(classFlight);
         
@@ -243,6 +247,134 @@ public List<BookingResponse> getAllBookings(
     //     booking.setIsDeleted(true);
     //     bookingRepository.save(booking);
     // }
+
+
+
+
+
+
+
+    @Override
+    public BookingResponse updateBooking(String bookingId, BookingUpdateRequest request) {
+        
+        // VALIDASI BOOKING & FLIGHT 
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+        
+        if (booking.getStatus() == 3 || booking.getStatus() == 4) {
+            throw new RuntimeException("Cannot update a Cancelled or Rescheduled booking");
+        }
+
+        Flight flight = booking.getFlight();
+        if (flight.getStatus() == 3 || flight.getStatus() == 4) { // 3=Finished, 4=Cancelled
+            throw new RuntimeException("Cannot update booking for a Finished or Cancelled flight");
+        }
+
+        // VALIDASI DATA REQUEST BARU
+        ClassFlight newClassFlight = classFlightRepository.findById(request.getClassFlightId())
+                .orElseThrow(() -> new RuntimeException("New Class Flight not found"));
+
+        if (!newClassFlight.getFlight().getId().equals(flight.getId())) {
+            throw new RuntimeException("New class does not belong to this flight");
+        }
+
+        List<PassengerBookingRequest> newPassengerRequests = request.getPassengers();
+        int newPassengerCount = newPassengerRequests.size();
+
+        // Cek duplikat di request baru
+        long distinctPassengers = newPassengerRequests.stream().map(PassengerBookingRequest::getPassengerId).distinct().count();
+        if (distinctPassengers < newPassengerCount) {
+            throw new RuntimeException("Duplicate passengers in update request");
+        }
+        long distinctSeats = newPassengerRequests.stream().map(PassengerBookingRequest::getSeatCode).distinct().count();
+        if (distinctSeats < newPassengerCount) {
+            throw new RuntimeException("Duplicate seats in update request");
+        }
+
+        // release kursi yg lama
+        ClassFlight oldClassFlight = booking.getClassFlight();
+        List<BookingPassenger> oldPassengerLinks = new ArrayList<>(booking.getBookingPassengers());
+        
+        // Hapus relasi join table dulu
+        booking.getBookingPassengers().clear();
+        bookingPassengerRepository.deleteAll(oldPassengerLinks);
+        bookingPassengerRepository.flush(); // mastiin perubahan join table dieksekusi
+
+        List<Seat> seatsToRelease = new ArrayList<>();
+        for (BookingPassenger bp : oldPassengerLinks) {
+            
+            List<Seat> oldSeats = seatRepository.findSeatsByPassengerAndFlight(bp.getPassenger(), flight);
+            
+            // loop semua kursi yang ditemukan
+            for (Seat oldSeat : oldSeats) { 
+                oldSeat.setPassenger(null);
+                oldSeat.setIsBooked(false);
+                seatsToRelease.add(oldSeat);
+            }
+        }
+        seatRepository.saveAll(seatsToRelease); // save semua kursi yg direlease
+
+        // VALIDASI & PESAN KURSI BARU
+        List<Seat> seatsToBook = new ArrayList<>();
+        List<BookingPassenger> newPassengerLinks = new ArrayList<>();
+
+        for (PassengerBookingRequest pr : newPassengerRequests) {
+            Passenger passenger = passengerRepository.findById(pr.getPassengerId())
+                    .orElseThrow(() -> new RuntimeException("Passenger not found: " + pr.getPassengerId()));
+
+            Seat newSeat = seatRepository.findBySeatCodeAndClassFlight(pr.getSeatCode(), newClassFlight)
+                    .orElseThrow(() -> new RuntimeException("Seat " + pr.getSeatCode() + " not found in selected class"));
+
+            if (newSeat.getIsBooked()) {
+                throw new RuntimeException("Seat " + newSeat.getSeatCode() + " is already booked by someone else.");
+            }
+            if (!newSeat.getClassFlight().getId().equals(newClassFlight.getId())) {
+                throw new RuntimeException("Seat " + newSeat.getSeatCode() + " does not belong to selected class " + newClassFlight.getClassType());
+            }
+
+            newSeat.setPassenger(passenger);
+            newSeat.setIsBooked(true);
+            seatsToBook.add(newSeat);
+
+            newPassengerLinks.add(BookingPassenger.builder()
+                    .booking(booking)
+                    .passenger(passenger)
+                    .build());
+        }
+
+        // UPDATE DATA BOOKING
+        BigDecimal newTotalPrice = newClassFlight.getPrice().multiply(BigDecimal.valueOf(newPassengerCount));
+        
+        booking.setContactEmail(request.getContactEmail());
+        booking.setContactPhone(request.getContactPhone());
+        booking.setClassFlight(newClassFlight);
+        booking.setPassengerCount(newPassengerCount);
+        booking.setTotalPrice(newTotalPrice);
+        booking.getBookingPassengers().addAll(newPassengerLinks); 
+
+        seatRepository.saveAll(seatsToBook); // Simpan semua kursi yg dipesen
+        Booking updatedBooking = bookingRepository.save(booking); // Simpan booking yg terupdate
+
+        // update avail seats
+        updateAvailableSeatCount(oldClassFlight);
+        if (!oldClassFlight.getId().equals(newClassFlight.getId())) {
+            updateAvailableSeatCount(newClassFlight);
+        }
+
+        return mapToBookingResponse(updatedBooking);
+    }
+
+    private void updateAvailableSeatCount(ClassFlight classFlight) {
+        long remainingSeats = seatRepository.countByClassFlight_IdAndIsBookedFalse(classFlight.getId());
+        classFlight.setAvailableSeats((int) remainingSeats);
+        classFlightRepository.save(classFlight);
+    }
+
+
+
+
+
+
     
 
 

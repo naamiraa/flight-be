@@ -2,12 +2,15 @@ package apap.ti._5.flight_2306165931_be.restcontroller;
 
 import apap.ti._5.flight_2306165931_be.service.booking.BookingServiceImpl;
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingCreateRequest;
+import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.BookingResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Date;
@@ -114,4 +117,39 @@ public class BookingController {
     //                 ));
     //     }
     // }
+
+
+
+    @PutMapping("/{id}/update")
+    public ResponseEntity<BaseResponseDTO<?>> updateBooking(
+            @PathVariable("id") String id,
+            @Valid @RequestBody BookingUpdateRequest request,
+            BindingResult bindingResult) {
+
+        if (bindingResult.hasFieldErrors()) {
+            StringBuilder errorMessages = new StringBuilder();
+            for (FieldError error : bindingResult.getFieldErrors()) {
+                errorMessages.append(error.getDefaultMessage()).append("; ");
+            }
+            String message = errorMessages.substring(0, errorMessages.length() - 2);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new BaseResponseDTO<>(HttpStatus.BAD_REQUEST.value(), message, new Date(), null));
+        }
+
+        try {
+            BookingResponse booking = bookingService.updateBooking(id, request);
+            return ResponseEntity.ok(new BaseResponseDTO<>(
+                    HttpStatus.OK.value(), 
+                    "Booking updated successfully", 
+                    new Date(), 
+                    booking));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new BaseResponseDTO<>(
+                            HttpStatus.BAD_REQUEST.value(), 
+                            e.getMessage(), 
+                            new Date(), 
+                            null));
+        }
+    }
 }
