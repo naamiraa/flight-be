@@ -5,14 +5,19 @@ import apap.ti._5.flight_2306165931_be.model.*;
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.BookingResponse;
+import apap.ti._5.flight_2306165931_be.restdto.response.stats.BookingStatsResponse;
+import apap.ti._5.flight_2306165931_be.restdto.response.stats.FlightRevenueChartItem;
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.PassengerBookingRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.Month;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -367,6 +372,74 @@ public List<BookingResponse> getAllBookings(
         classFlightRepository.save(classFlight);
     }
 
+
+
+
+
+    @Override
+    public BookingStatsResponse getBookingStats(Integer month, Integer year) {
+        // tentuin Periode Waktu
+        LocalDate now = LocalDate.now();
+        int currentMonth = (month == null) ? now.getMonthValue() : month;
+        int currentYear = (year == null) ? now.getYear() : year;
+        String periodName = Month.of(currentMonth).name() + " " + currentYear;
+
+        List<Booking> allBookings = bookingRepository.findAll();
+
+        // Filter booking berdasarkan periode (createdAt) DAN status (Paid/Unpaid)
+        List<Booking> filteredBookings = allBookings.stream()
+                .filter(b -> b.getCreatedAt().getMonthValue() == currentMonth &&
+                             b.getCreatedAt().getYear() == currentYear)
+                .filter(b -> b.getStatus() == 1 || b.getStatus() == 2) // 1=Unpaid, 2=Paid
+                .collect(Collectors.toList());
+
+        // itung (Stat Cards)
+        int totalBookings = filteredBookings.size();
+        
+        BigDecimal totalRevenue = filteredBookings.stream()
+                .map(Booking::getTotalPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // Hitung Data Chart (Revenue per Flight) dan Top Performer
+        // kelompokkan booking berdasarkan Flight ID
+        Map<String, List<Booking>> bookingsByFlight = filteredBookings.stream()
+                .collect(Collectors.groupingBy(b -> b.getFlight().getId()));
+
+        List<FlightRevenueChartItem> chartData = new ArrayList<>();
+        String topFlightId = "N/A";
+        long maxBookings = 0;
+
+        for (Map.Entry<String, List<Booking>> entry : bookingsByFlight.entrySet()) {
+            String flightId = entry.getKey();
+            List<Booking> flightBookings = entry.getValue();
+            int bookingCount = flightBookings.size();
+
+            // Hitung total revenue untuk flight ini
+            BigDecimal revenueForFlight = flightBookings.stream()
+                    .map(Booking::getTotalPrice)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            
+            // Tambahkan ke data chart
+            chartData.add(new FlightRevenueChartItem(flightId, revenueForFlight));
+
+            // Cek apakah ini top performer (berdasarkan jumlah booking)
+            if (bookingCount > maxBookings) {
+                maxBookings = bookingCount;
+                topFlightId = flightId;
+            }
+        }
+
+        String topPerformer = (maxBookings == 0) ? "N/A" : 
+                String.format("%d bookings - %s", maxBookings, topFlightId);
+
+        return BookingStatsResponse.builder()
+                .period(periodName)
+                .totalBookings(totalBookings)
+                .totalRevenue(totalRevenue)
+                .topPerformingFlight(topPerformer)
+                .revenueChartData(chartData)
+                .build();
+    }
 
 
 
