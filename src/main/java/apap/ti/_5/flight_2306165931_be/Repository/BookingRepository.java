@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import apap.ti._5.flight_2306165931_be.model.Booking;
+import apap.ti._5.flight_2306165931_be.model.Passenger;
 
 @Repository
 public interface BookingRepository extends JpaRepository<Booking, String> {
@@ -20,7 +21,7 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
     Long countBookingsCreatedToday();
 
 
-        // Find all active bookings
+    // Find all active bookings
     List<Booking> findByIsDeletedFalse();
     
     // Find bookings by flight
@@ -50,6 +51,14 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
 
     // Menghitung booking berdasarkan awalan ID (booking.id)
     long countByIdStartingWith(String prefix);
+
+
+
+    @Query("SELECT b FROM Booking b JOIN b.bookingPassengers bp " +
+           "WHERE bp.passenger = :passenger " +
+           "AND (b.status = 1 OR b.status = 2) " + // 1=Unpaid, 2=Paid
+           "AND b.isDeleted = false")
+    List<Booking> findActiveBookingsByPassenger(@Param("passenger") Passenger passenger);
 
     
 

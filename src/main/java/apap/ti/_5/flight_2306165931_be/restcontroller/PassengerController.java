@@ -3,7 +3,7 @@ package apap.ti._5.flight_2306165931_be.restcontroller;
 import apap.ti._5.flight_2306165931_be.restdto.request.Passenger.PassengerCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.PassengerResponseDTO;
-import apap.ti._5.flight_2306165931_be.service.passenger.PassengerService;
+import apap.ti._5.flight_2306165931_be.restservice.passenger.PassengerRestService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,7 +20,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PassengerController {
 
-    private final PassengerService passengerService;
+    private final PassengerRestService passengerService;
 
     @PostMapping("/create")
         public ResponseEntity<BaseResponseDTO<?>> createPassenger(

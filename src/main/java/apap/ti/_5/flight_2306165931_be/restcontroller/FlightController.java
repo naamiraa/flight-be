@@ -8,14 +8,15 @@ import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.ClassFlightResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightDetailResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
-import apap.ti._5.flight_2306165931_be.service.classflight.ClassFlightService;
-import apap.ti._5.flight_2306165931_be.service.flight.FlightService;
+import apap.ti._5.flight_2306165931_be.restservice.classflight.ClassFlightRestService;
+import apap.ti._5.flight_2306165931_be.restservice.flight.FlightRestService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
 
@@ -24,13 +25,15 @@ import java.util.List;
 @RequiredArgsConstructor
 public class FlightController {
 
-    private final FlightService flightService;
-    private final ClassFlightService classFlightService;
+    private final FlightRestService flightService;
+    private final ClassFlightRestService classFlightService;
 
     @GetMapping("/all")
     public ResponseEntity<BaseResponseDTO<List<FlightResponse>>> getAllFlights(
             @RequestParam(required = false) String origin,
             @RequestParam(required = false) String destination,
+                        @RequestParam(required = false) LocalDateTime departureTime_gte, 
+            
             @RequestParam(required = false) String airlineId,
             @RequestParam(required = false) Integer status,
             @RequestParam(required = false) Boolean isDeleted,
@@ -38,9 +41,16 @@ public class FlightController {
     ) {
         try {
             List<FlightResponse> flights = flightService.getAllFlights(
-                origin, destination, airlineId, status, isDeleted, search
+                    origin, 
+                    destination, 
+                    
+                    departureTime_gte, 
+                    
+                    airlineId, 
+                    status, 
+                    isDeleted, 
+                    search
             );
-
             return ResponseEntity.ok(new BaseResponseDTO<>(
                     HttpStatus.OK.value(),
                     flights.isEmpty() ? "No flights found" : "Success",
@@ -57,19 +67,7 @@ public class FlightController {
         }
     }
 
-    // // --- getFlightById ---
-    // @GetMapping("/{id}")
-    // public ResponseEntity<BaseResponseDTO<FlightResponse>> getFlightById(@PathVariable String id) {
-    //     try {
-    //         FlightResponse flight = flightService.getFlightById(id);
-    //         return ResponseEntity.ok(new BaseResponseDTO<>(HttpStatus.OK.value(), "Success", new Date(), flight));
-    //     } catch (RuntimeException e) {
-    //         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new BaseResponseDTO<>(HttpStatus.NOT_FOUND.value(), e.getMessage(), new Date(), null));
-    //     }
-    // }
-
-
-
+  
     @GetMapping("/{id}")
     public ResponseEntity<BaseResponseDTO<FlightDetailResponse>> getFlightDetail(@PathVariable String id) {
         try {
@@ -209,8 +207,6 @@ public class FlightController {
                     ));
         }
     }
-
-
 
 
 

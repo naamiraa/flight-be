@@ -2,7 +2,7 @@ package apap.ti._5.flight_2306165931_be.restcontroller;
 
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.stats.BookingStatsResponse;
-import apap.ti._5.flight_2306165931_be.service.booking.BookingService;
+import apap.ti._5.flight_2306165931_be.restservice.booking.BookingRestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +15,7 @@ import java.util.Date;
 @RequiredArgsConstructor
 public class StatisticsController {
 
-    private final BookingService bookingService;
+    private final BookingRestService bookingService;
 
     @GetMapping("/booking")
     public ResponseEntity<BaseResponseDTO<BookingStatsResponse>> getBookingStatistics(

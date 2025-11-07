@@ -2,7 +2,7 @@ package apap.ti._5.flight_2306165931_be.restcontroller;
 
 import apap.ti._5.flight_2306165931_be.restdto.response.AirlineResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
-import apap.ti._5.flight_2306165931_be.service.airline.AirlineService;
+import apap.ti._5.flight_2306165931_be.restservice.airline.AirlineRestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,7 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AirlineController {
 
-    private final AirlineService airlineService;
+    private final AirlineRestService airlineService;
 
     @GetMapping("/all")
     public ResponseEntity<BaseResponseDTO<List<AirlineResponse>>> getAllAirlines() {

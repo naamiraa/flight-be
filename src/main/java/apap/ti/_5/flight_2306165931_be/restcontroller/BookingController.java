@@ -1,10 +1,10 @@
 package apap.ti._5.flight_2306165931_be.restcontroller;
 
-import apap.ti._5.flight_2306165931_be.service.booking.BookingServiceImpl;
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.BookingResponse;
+import apap.ti._5.flight_2306165931_be.restservice.booking.BookingRestServiceImpl;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,7 +21,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BookingController {
     
-    private final BookingServiceImpl bookingService;
+    private final BookingRestServiceImpl bookingService;
     
     @GetMapping("/all")
     public ResponseEntity<BaseResponseDTO<List<BookingResponse>>> getAllBookings(
@@ -75,12 +75,30 @@ public class BookingController {
     }
     
     @PostMapping("/create")
-    public ResponseEntity<BaseResponseDTO<BookingResponse>> createBooking(
-            @Valid @RequestBody BookingCreateRequest request) {
+    public ResponseEntity<BaseResponseDTO<?>> createBooking( 
+            @Valid @RequestBody BookingCreateRequest request,
+            BindingResult bindingResult) {
+
+        if (bindingResult.hasFieldErrors()) {
+            StringBuilder errorMessages = new StringBuilder();
+            List<FieldError> errors = bindingResult.getFieldErrors();
+            for (FieldError error : errors) {
+                errorMessages.append(error.getDefaultMessage()).append("; ");
+            }
+            String message = errorMessages.substring(0, errorMessages.length() - 2);
+
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new BaseResponseDTO<>(
+                    HttpStatus.BAD_REQUEST.value(),
+                    message,
+                    new Date(),
+                    null
+            ));
+        }
+
         try {
             BookingResponse booking = bookingService.createBooking(request);
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(new BaseResponseDTO<>(
+                    .body(new BaseResponseDTO<BookingResponse>(
                             HttpStatus.CREATED.value(),
                             "Booking created successfully",
                             new Date(),

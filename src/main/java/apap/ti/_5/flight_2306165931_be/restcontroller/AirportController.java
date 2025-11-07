@@ -1,7 +1,7 @@
 package apap.ti._5.flight_2306165931_be.restcontroller;
 
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
-import apap.ti._5.flight_2306165931_be.service.airport.AirportService;
+import apap.ti._5.flight_2306165931_be.restservice.airport.AirportRestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,7 +12,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AirportController {
 
-    private final AirportService airportService;
+    private final AirportRestService airportService;
 
     @GetMapping
     public List<AirportResponse> getAllAirports() {

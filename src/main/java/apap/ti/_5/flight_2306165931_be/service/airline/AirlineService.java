@@ -1,8 +1,0 @@
-package apap.ti._5.flight_2306165931_be.service.airline;
-
-import apap.ti._5.flight_2306165931_be.restdto.response.AirlineResponse;
-import java.util.List;
-
-public interface AirlineService {
-    List<AirlineResponse> getAllAirlines();
-}

@@ -2,7 +2,7 @@ package apap.ti._5.flight_2306165931_be.restcontroller;
 
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.SeatResponse;
-import apap.ti._5.flight_2306165931_be.service.seat.SeatService;
+import apap.ti._5.flight_2306165931_be.restservice.seat.SeatRestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,7 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SeatController {
 
-    private final SeatService seatService;
+    private final SeatRestService seatService;
 
     @GetMapping("/available/{classFlightId}") 
     public ResponseEntity<BaseResponseDTO<List<SeatResponse>>> getAvailableSeats(

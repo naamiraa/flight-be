@@ -13,7 +13,7 @@ import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneCreateRe
 import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirplaneResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
-import apap.ti._5.flight_2306165931_be.service.airplane.AirplaneService;
+import apap.ti._5.flight_2306165931_be.restservice.airplane.AirplaneRestService;
 
 import java.util.Date;
 import java.util.List;
@@ -23,7 +23,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AirplaneController {
     
-    private final AirplaneService airplaneService;
+    private final AirplaneRestService airplaneService;
    
     @GetMapping("/all")
     public ResponseEntity<BaseResponseDTO<List<AirplaneResponse>>> getAllAirplanes(
