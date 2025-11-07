@@ -4,6 +4,7 @@ import apap.ti._5.flight_2306165931_be.model.*;
 import apap.ti._5.flight_2306165931_be.repository.AirlineRepository;
 import apap.ti._5.flight_2306165931_be.repository.AirplaneRepository;
 import apap.ti._5.flight_2306165931_be.repository.FlightRepository;
+import apap.ti._5.flight_2306165931_be.repository.SeatRepository;
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightRequest; 
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
@@ -29,6 +30,7 @@ public class FlightRestServiceImpl implements FlightRestService {
     private final AirportRestService airportService;
     private final AirlineRepository airlineRepository;
     private final AirplaneRepository airplaneRepository;
+    private final SeatRepository seatRepository;
 
 
     @Override
@@ -267,7 +269,7 @@ public class FlightRestServiceImpl implements FlightRestService {
         
         // Check for active bookings (Paid or Rescheduled)
         long activeBookingsCount = flight.getBookings().stream()
-                .filter(b -> b.getStatus() == 1 || b.getStatus() == 3) // Paid or Rescheduled
+                .filter(b -> b.getStatus() == 2 || b.getStatus() == 4) // Paid or Rescheduled
                 .filter(b -> !b.getIsDeleted())
                 .count();
         
@@ -277,13 +279,16 @@ public class FlightRestServiceImpl implements FlightRestService {
         
         // Cancel unpaid bookings automatically
         flight.getBookings().stream()
-                .filter(b -> b.getStatus() == 0) // Unpaid
+                .filter(b -> b.getStatus() == 1) // Unpaid
                 .filter(b -> !b.getIsDeleted())
                 .forEach(booking -> {
-                    booking.setStatus(2); // Cancelled
+                    booking.setStatus(3); // Cancelled
                     booking.setIsDeleted(true);
                 });
+                
         
+        releaseAllSeatsForFlight(flight);
+
         // Update flight status to Cancelled and soft delete
         flight.setStatus(5); // Cancelled
         flight.setIsDeleted(true);
@@ -475,6 +480,7 @@ public class FlightRestServiceImpl implements FlightRestService {
             if (flight.getStatus() != 3) {
                 flight.setStatus(3); // Finished
                 updated = true;
+                releaseAllSeatsForFlight(flight);
             }
         }
 
@@ -483,6 +489,34 @@ public class FlightRestServiceImpl implements FlightRestService {
         }
         return flight;
     }
+
+
+   // release pas cancelled atau finished
+    private void releaseAllSeatsForFlight(Flight flight) {
+        if (flight.getClasses() == null) return;
+
+        List<Seat> seatsToRelease = new ArrayList<>();
+
+        // Iterasi tiap ClassFlight
+        for (ClassFlight classFlight : flight.getClasses()) {
+            if (classFlight.getClassSeats() == null) continue;
+
+            // Iterasi tiap kursi di class tersebut
+            for (Seat seat : classFlight.getClassSeats()) {
+                // Jika kursi sedang ditempati penumpang
+                if (seat.getPassenger() != null) {
+                    seat.setPassenger(null);
+                    seat.setIsBooked(false); // Set kursi jadi tersedia
+                    seatsToRelease.add(seat);
+                }
+            }
+        }
+
+        if (!seatsToRelease.isEmpty()) {
+            seatRepository.saveAll(seatsToRelease);
+        }
+    }
+
 
 
 

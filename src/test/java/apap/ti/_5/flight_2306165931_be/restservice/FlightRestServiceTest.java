@@ -4,6 +4,7 @@ import apap.ti._5.flight_2306165931_be.model.*;
 import apap.ti._5.flight_2306165931_be.repository.AirlineRepository;
 import apap.ti._5.flight_2306165931_be.repository.AirplaneRepository;
 import apap.ti._5.flight_2306165931_be.repository.FlightRepository;
+import apap.ti._5.flight_2306165931_be.repository.SeatRepository;
 import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightRequest;
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
@@ -39,6 +40,7 @@ class FlightServiceImplTest {
     @Mock private AirportRestService airportService;
     @Mock private AirlineRepository airlineRepository;
     @Mock private AirplaneRepository airplaneRepository;
+    @Mock private SeatRepository seatRepository;
 
     @InjectMocks
     private FlightRestServiceImpl flightService;
@@ -521,6 +523,12 @@ class FlightServiceImplTest {
     void testCancelFlight_Fail_HasActiveBookings() {
         f3_Cancelled.setStatus(1); // Scheduled
         f3_Cancelled.setIsDeleted(false);
+
+        Booking b_paid = new Booking();
+        b_paid.setStatus(2); // 2 = Paid 
+        b_paid.setIsDeleted(false);
+        f3_Cancelled.setBookings(List.of(b_paid));
+
         when(flightRepository.findById("GA789")).thenReturn(Optional.of(f3_Cancelled));
         
         Exception e = assertThrows(RuntimeException.class, () -> flightService.cancelFlight("GA789"));
@@ -530,23 +538,25 @@ class FlightServiceImplTest {
     @Test
     void testCancelFlight_Success() {
         Booking b_unpaid_real = new Booking();
-        b_unpaid_real.setStatus(0);
+        b_unpaid_real.setStatus(1); 
         b_unpaid_real.setIsDeleted(false);
-        f3_Cancelled.setBookings(List.of(b_unpaid_real));
-        
-        when(flightRepository.findById("GA789")).thenReturn(Optional.of(f3_Cancelled));
-        
+
+        Flight flightToCancel = new Flight(); 
+        flightToCancel.setStatus(1); // Scheduled
+        flightToCancel.setIsDeleted(false);
+        flightToCancel.setBookings(List.of(b_unpaid_real));
+
+        when(flightRepository.findById("GA789")).thenReturn(Optional.of(flightToCancel));
+
         flightService.cancelFlight("GA789");
-        
-        // Cek flight
-        assertEquals(5, f3_Cancelled.getStatus()); // Cancelled
-        assertTrue(f3_Cancelled.getIsDeleted());
-        
-        // Cek unpaid booking (yg statusnya 0)
-        assertEquals(2, b_unpaid_real.getStatus()); 
+
+        assertEquals(5, flightToCancel.getStatus()); // Cancelled
+        assertTrue(flightToCancel.getIsDeleted());
+
+        assertEquals(3, b_unpaid_real.getStatus()); 
         assertTrue(b_unpaid_real.getIsDeleted());
-        
-        verify(flightRepository, times(1)).save(f3_Cancelled);
+
+        verify(flightRepository, times(1)).save(flightToCancel);
     }
 
 }

@@ -10,6 +10,7 @@ import apap.ti._5.flight_2306165931_be.restdto.response.stats.FlightRevenueChart
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.PassengerBookingRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import apap.ti._5.flight_2306165931_be.repository.SeatRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -217,22 +218,13 @@ public class BookingRestServiceImpl implements BookingRestService{
         // validasi FLIGHT
         Flight flight = booking.getFlight();
         
-        // // Validasi Status Flight
-        // if (flight.getStatus() == 2) { // 2 = In Flight
-        //     throw new RuntimeException("Cannot cancel booking: flight is in-flight");
-        // }
-        // if (flight.getStatus() == 3) { // 3 = Finished
-        //     throw new RuntimeException("Cannot cancel booking: flight is finished");
-        // }
 
         // Validasi Status Flight
-    Integer flightStatus = flight.getStatus();
+        Integer flightStatus = flight.getStatus();
 
-        // Asumsi: 2=In Flight, 3=Finished, 5=Cancelled
-        // (Ganti '5' jika status 'Cancelled' Anda angka lain)
-    if (flightStatus == 2 || flightStatus == 3 || flightStatus == 5 || flight.getIsDeleted()) {
-    throw new RuntimeException("Cannot cancel booking: Flight is already In-Flight, Finished, or Cancelled.");
-    }
+        if (flightStatus == 2 || flightStatus == 3 || flightStatus == 5 || flight.getIsDeleted()) {
+            throw new RuntimeException("Cannot cancel booking: Flight is already In-Flight, Finished, or Cancelled.");
+        }
 
         // release bangku
         ClassFlight classFlight = booking.getClassFlight();
@@ -241,7 +233,6 @@ public class BookingRestServiceImpl implements BookingRestService{
         // Loop melalui semua penumpang di booking ini
         for (BookingPassenger bp : booking.getBookingPassengers()) {
             // Cari semua kursi yang dipegang penumpang ini DI FLIGHT INI
-            // (Kita pakai List untuk menangani data korup jika ada)
             List<Seat> oldSeats = seatRepository.findSeatsByPassengerAndFlight(bp.getPassenger(), flight);
             
             for (Seat oldSeat : oldSeats) {
@@ -284,12 +275,10 @@ public class BookingRestServiceImpl implements BookingRestService{
 
         Flight flight = booking.getFlight();
 
-        // Tambahkan 'flight.getStatus() == 2' (untuk In Flight)
         if (flight.getStatus() == 2 || flight.getStatus() == 3 || flight.getStatus() == 4) { 
         throw new RuntimeException("Cannot update booking for a flight that is In Flight, Finished, or Cancelled");
         }
 
-        // VALIDASI DATA REQUEST BARU
         ClassFlight newClassFlight = classFlightRepository.findById(request.getClassFlightId())
                 .orElseThrow(() -> new RuntimeException("New Class Flight not found"));
 
