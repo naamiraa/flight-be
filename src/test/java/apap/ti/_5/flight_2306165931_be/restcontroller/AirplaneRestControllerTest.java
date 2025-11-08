@@ -1,7 +1,6 @@
 package apap.ti._5.flight_2306165931_be.restcontroller;
 
 import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneCreateRequest;
-import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirplaneResponse;
 import apap.ti._5.flight_2306165931_be.restservice.airplane.AirplaneRestService;
 
@@ -41,7 +40,6 @@ class AirplaneRestControllerTest {
 
     private AirplaneResponse mockResponse;
     private AirplaneCreateRequest createRequest;
-    private AirplaneUpdateRequest updateRequest;
 
     @BeforeEach
     void setUp() {
@@ -56,11 +54,6 @@ class AirplaneRestControllerTest {
         createRequest.setModel("A330");
         createRequest.setSeatCapacity(200);
         createRequest.setManufactureYear(2010);
-        
-        updateRequest = new AirplaneUpdateRequest();
-        updateRequest.setAirlineId("GA");
-        updateRequest.setModel("A330-NEO");
-        updateRequest.setManufactureYear(2019);
     }
 
 
@@ -188,19 +181,6 @@ class AirplaneRestControllerTest {
 
 
 
-    // --- Tes PUT /{id}/update --
-    @Test
-    void testUpdateAirplane_ValidationFailure() throws Exception {
-        AirplaneUpdateRequest badRequest = new AirplaneUpdateRequest(); 
-        
-        mockMvc.perform(put("/api/airplanes/PK-GAA/update")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(badRequest)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
-        
-        verify(airplaneService, never()).updateAirplane(any()); 
-    }
     
     // --- Tes POST /{id}/delete ---
     

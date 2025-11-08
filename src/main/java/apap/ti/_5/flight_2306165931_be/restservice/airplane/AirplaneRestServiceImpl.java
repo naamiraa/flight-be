@@ -7,7 +7,6 @@ import apap.ti._5.flight_2306165931_be.model.Airline;
 import apap.ti._5.flight_2306165931_be.model.Airplane;
 import apap.ti._5.flight_2306165931_be.model.Flight;
 import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneCreateRequest;
-import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirplaneResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -69,23 +68,6 @@ public class AirplaneRestServiceImpl implements AirplaneRestService {
         return convertToResponse(savedAirplane);
     }
 
-    @Override
-    public AirplaneResponse updateAirplane(AirplaneUpdateRequest dto) {
-        Airplane airplane = airplaneRepository.findById(dto.getId())
-                .orElseThrow(() -> new RuntimeException("Airplane not found with id: " + dto.getId()));
-
-        airplane.setModel(dto.getModel());
-        airplane.setManufactureYear(dto.getManufactureYear());
-        airplane.setSeatCapacity(dto.getSeatCapacity());
-
-        // Update airline
-        Airline airline = airlineRepository.findById(dto.getAirlineId())
-                .orElseThrow(() -> new RuntimeException("Airline not found with id: " + dto.getAirlineId()));
-        airplane.setAirline(airline);
-
-        Airplane updatedAirplane = airplaneRepository.save(airplane);
-        return convertToResponse(updatedAirplane);
-    }
 
     @Override
     public void deleteAirplane(String id) {

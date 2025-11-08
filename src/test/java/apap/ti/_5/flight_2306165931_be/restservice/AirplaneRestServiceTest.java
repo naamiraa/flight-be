@@ -7,7 +7,6 @@ import apap.ti._5.flight_2306165931_be.repository.AirlineRepository;
 import apap.ti._5.flight_2306165931_be.repository.AirplaneRepository;
 import apap.ti._5.flight_2306165931_be.repository.FlightRepository;
 import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneCreateRequest;
-import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirplaneResponse;
 import apap.ti._5.flight_2306165931_be.restservice.airplane.AirplaneRestServiceImpl;
 
@@ -241,72 +240,6 @@ class AirplaneServiceImplTest {
         verify(airplaneRepository, times(0)).save(any());
     }
 
-    // --- Tes updateAirplane ---
-
-    @Test
-    void testUpdateAirplane_Success() {
-        AirplaneUpdateRequest request = new AirplaneUpdateRequest();
-        request.setId("GA-ABC");
-        request.setModel("A330-Neo");
-        request.setManufactureYear(2019);
-        request.setAirlineId("SQ"); 
-
-        when(airplaneRepository.findById("GA-ABC")).thenReturn(Optional.of(plane1_GA_Active));
-        when(airlineRepository.findById("SQ")).thenReturn(Optional.of(airlineSQ));
-        when(airplaneRepository.save(any(Airplane.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        assertEquals("Garuda", plane1_GA_Active.getAirline().getName());
-        assertEquals("A330", plane1_GA_Active.getModel());
-
-        AirplaneResponse result = airplaneService.updateAirplane(request);
-
-        // --- ASSERT ---
-        assertEquals("A330-Neo", plane1_GA_Active.getModel());
-        assertEquals(2019, plane1_GA_Active.getManufactureYear());
-        assertEquals(airlineSQ, plane1_GA_Active.getAirline()); 
-
-        assertEquals("GA-ABC", result.getId());
-        assertEquals("Singapore", result.getAirlineName());
-        assertEquals("A330-Neo", result.getModel()); 
-        assertEquals(2019, result.getManufactureYear()); 
-
-        verify(airplaneRepository, times(1)).findById("GA-ABC");
-        verify(airlineRepository, times(1)).findById("SQ");
-        verify(airplaneRepository, times(1)).save(plane1_GA_Active);
-    }
-
-    @Test
-    void testUpdateAirplane_AirplaneNotFound() {
-        AirplaneUpdateRequest request = new AirplaneUpdateRequest();
-        request.setId("NOT-FOUND");
-
-        when(airplaneRepository.findById("NOT-FOUND")).thenReturn(Optional.empty());
-
-        Exception exception = assertThrows(RuntimeException.class, () -> {
-            airplaneService.updateAirplane(request);
-        });
-
-        assertEquals("Airplane not found with id: NOT-FOUND", exception.getMessage());
-        verify(airlineRepository, times(0)).findById(anyString()); 
-        verify(airplaneRepository, times(0)).save(any());
-    }
-
-    @Test
-    void testUpdateAirplane_AirlineNotFound() {
-        AirplaneUpdateRequest request = new AirplaneUpdateRequest();
-        request.setId("GA-ABC");
-        request.setAirlineId("NOT-FOUND");
-
-        when(airplaneRepository.findById("GA-ABC")).thenReturn(Optional.of(plane1_GA_Active));
-        when(airlineRepository.findById("NOT-FOUND")).thenReturn(Optional.empty());
-
-        Exception exception = assertThrows(RuntimeException.class, () -> {
-            airplaneService.updateAirplane(request);
-        });
-
-        assertEquals("Airline not found with id: NOT-FOUND", exception.getMessage());
-        verify(airplaneRepository, times(0)).save(any());
-    }
 
     // --- Tes deleteAirplane ---
 
