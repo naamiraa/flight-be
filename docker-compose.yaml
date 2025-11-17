@@ -1,0 +1,15 @@
+services:
+  flight-db:
+    image: postgres:17.5-alpine
+    ports:
+      - '35002:5432'
+    restart: 'no'
+    environment:
+      - POSTGRES_USER=travelapap
+      - POSTGRES_PASSWORD=2306165931
+      - POSTGRES_DB=flight-2306165931
+    volumes:
+      - flight-db:/var/lib/postgresql/data
+volumes:
+  flight-db:
+    driver: local
