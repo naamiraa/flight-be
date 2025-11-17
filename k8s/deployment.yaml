@@ -22,29 +22,29 @@ spec:
             - name: DATABASE_URL_PROD
               valueFrom:
                 configMapKeyRef:
-                  name: flight-2306165931-config
+                  name: flight-config       
                   key: DATABASE_URL_PROD
 
             - name: PROD_USERNAME
               valueFrom:
                 configMapKeyRef:
-                  name: flight-2306165931-config
+                  name: flight-config       
                   key: DATABASE_USERNAME
 
             - name: PROD_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: flight-2306165931-secret
+                  name: flight-secret     
                   key: DATABASE_PASSWORD
 
             - name: JWT_SECRET_KEY
               valueFrom:
                 secretKeyRef:
-                  name: flight-2306165931-secret
+                  name: flight-secret       
                   key: JWT_SECRET_KEY
 
             - name: CORS_ALLOWED_ORIGINS
               valueFrom:
                 secretKeyRef:
-                  name: flight-2306165931-secret
+                  name: flight-secret        
                   key: CORS_ALLOWED_ORIGINS
