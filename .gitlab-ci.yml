@@ -56,12 +56,12 @@ deploy:
     # CONFIGMAP
     - |
       printf "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: flight-config\n  namespace: default\ndata:\n  DATABASE_URL_PROD: \"%s\"\n  DATABASE_USERNAME: \"%s\"\n" \
-      "$FLIGHT_DATABASE_URL" "$FLIGHT_DATABASE_USERNAME" > configmap.yaml
+      "$DATABASE_URL_PROD" "$DATABASE_USERNAME" > configmap.yaml
 
     # SECRET
     - |
       printf "apiVersion: v1\nkind: Secret\nmetadata:\n  name: flight-secret\n  namespace: default\ntype: Opaque\nstringData:\n  DATABASE_PASSWORD: \"%s\"\n  CORS_ALLOWED_ORIGINS: \"%s\"\n" \
-      "$FLIGHT_DATABASE_PASSWORD" "$FLIGHT_CORS_ORIGINS" > secret.yaml
+      "$DATABASE_PASSWORD" "$CORS_ALLOWED_ORIGINS" > secret.yaml
 
     # Replace image tag
     - sed "s|REPLACE_ME_TAG|$IMAGE_TAG|g" k8s/deployment.yaml > deployment.yaml
