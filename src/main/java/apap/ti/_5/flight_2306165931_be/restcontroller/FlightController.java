@@ -7,6 +7,7 @@ import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateReques
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.ClassFlightResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightDetailResponse;
+import apap.ti._5.flight_2306165931_be.restdto.response.FlightReminderResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
 import apap.ti._5.flight_2306165931_be.restservice.classflight.ClassFlightRestService;
 import apap.ti._5.flight_2306165931_be.restservice.flight.FlightRestService;
@@ -15,6 +16,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import org.springframework.security.access.prepost.PreAuthorize; 
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.Authentication;
 
 import java.time.LocalDateTime;
 import java.util.Date;
@@ -28,6 +33,8 @@ public class FlightController {
     private final FlightRestService flightService;
     private final ClassFlightRestService classFlightService;
 
+    // PBI-BE-F7: Get All Flights (Customer butuh cari tiket, Admin butuh kelola)
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin', 'FlightAirline')")
     @GetMapping("/all")
     public ResponseEntity<BaseResponseDTO<List<FlightResponse>>> getAllFlights(
             @RequestParam(required = false) String origin,
@@ -68,6 +75,8 @@ public class FlightController {
     }
 
   
+    // PBI-BE-F8: Detail Flight (Semua role boleh lihat detail)
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin', 'FlightAirline')")
     @GetMapping("/{id}")
     public ResponseEntity<BaseResponseDTO<FlightDetailResponse>> getFlightDetail(@PathVariable String id) {
         try {
@@ -92,7 +101,8 @@ public class FlightController {
 
 
 
-
+    // PBI-BE-F9: Create Flight (Hanya Admin & Maskapai)
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     // --- createFlight  ---
     @PostMapping("/create")
     public ResponseEntity<BaseResponseDTO<?>> createFlight( 
@@ -132,7 +142,9 @@ public class FlightController {
         }
     }
 
-    // --- getFlightForUpdate ---
+
+    // PBI-BE-F10: Update Flight (Ambil data buat form update - Admin & Maskapai)
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @GetMapping("/{id}/update")
     public ResponseEntity<BaseResponseDTO<FlightResponse>> getFlightForUpdate(@PathVariable String id) {
        try {
@@ -143,7 +155,9 @@ public class FlightController {
         }
     }
 
-    // --- updateFlight ---
+
+    // PBI-BE-F10: Update Flight (Action Update - Admin & Maskapai)
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @PutMapping("/{id}/update")
     public ResponseEntity<BaseResponseDTO<?>> updateFlight( 
             @PathVariable String id,
@@ -187,6 +201,8 @@ public class FlightController {
 
 
 
+    // PBI-BE-F11: Cancel Flight (Admin & Maskapai)
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @PostMapping("/{id}/delete")
     public ResponseEntity<BaseResponseDTO<Void>> cancelFlight(@PathVariable String id) {
         try {
@@ -213,6 +229,8 @@ public class FlightController {
 
 
 
+    // Get Class Flight (Customer butuh ini buat milih kelas saat booking)
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin', 'FlightAirline')")
     @GetMapping("/{flightId}/classes")
     public ResponseEntity<BaseResponseDTO<List<ClassFlightResponseDTO>>> getClassesForFlight(
             @PathVariable("flightId") String flightId) {
@@ -234,6 +252,50 @@ public class FlightController {
                             new Date(),
                             null
                     ));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new BaseResponseDTO<>(
+                            HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                            e.getMessage(),
+                            new Date(),
+                            null
+                    ));
+        }
+    }
+
+
+
+
+ // PBI-BE-F18: Flight Schedule Reminder
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin', 'FlightAirline')")
+    @GetMapping("/reminder")
+    public ResponseEntity<BaseResponseDTO<List<FlightReminderResponseDTO>>> getFlightReminder(
+            @RequestParam(required = false) Integer interval) {        
+        try {
+            // Ambil Info User LANGSUNG dari Security Context (Hasil JwtTokenFilter)
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            
+            String role = "Customer"; // Default
+            String email = "";
+            
+            if (auth != null && auth.isAuthenticated()) {
+                // Role diambil dari authority pertama
+                role = auth.getAuthorities().stream().findFirst()
+                        .map(a -> a.getAuthority()).orElse("Customer");
+                // Username/Email diambil dari principal
+                email = auth.getName(); 
+            }
+
+            // Panggil Service (Parameter role & email sudah terisi otomatis)
+            List<FlightReminderResponseDTO> reminders = flightService.getFlightReminders(interval, role, email);
+
+            return ResponseEntity.ok(new BaseResponseDTO<>(
+                    HttpStatus.OK.value(),
+                    reminders.isEmpty() ? "No upcoming flights found." : "Success",
+                    new Date(),
+                    reminders
+            ));
+
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new BaseResponseDTO<>(

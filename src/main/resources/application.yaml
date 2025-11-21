@@ -1,4 +1,6 @@
 spring:
+    main:
+        allow-circular-references: true
     application:
         name: flight-be
     mvc:
@@ -11,4 +13,7 @@ spring:
 
     jpa:
         hibernate:
-            ddl-auto: create-drop
+            # ddl-auto: create-drop
+            ddl-auto: update
+external:
+    accommodation-url: "https://acc-be.beel.my.id/api"

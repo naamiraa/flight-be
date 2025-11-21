@@ -8,19 +8,24 @@ import apap.ti._5.flight_2306165931_be.repository.SeatRepository;
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightRequest; 
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
+import apap.ti._5.flight_2306165931_be.restdto.response.BookingSummaryDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.ClassFlightResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightDetailResponse;
+import apap.ti._5.flight_2306165931_be.restdto.response.FlightReminderResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
+import apap.ti._5.flight_2306165931_be.restdto.response.PassengerResponseDTO;
 import apap.ti._5.flight_2306165931_be.restservice.airport.AirportRestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.util.stream.Collectors;
+
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service 
 @RequiredArgsConstructor
@@ -301,6 +306,74 @@ public class FlightRestServiceImpl implements FlightRestService {
 
 
 
+    @Override
+    public List<FlightReminderResponseDTO> getFlightReminders(Integer interval, String userRole, String userEmail) {
+        int hours = (interval == null || interval < 0) ? 3 : interval;
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime endTime = now.plusHours(hours);
+
+        // Ambil Flight (Scheduled=1 atau Delayed=4)
+        List<Flight> upcomingFlights = flightRepository.findUpcomingFlights(now, endTime);
+
+        List<FlightReminderResponseDTO> reminders = new ArrayList<>();
+
+        for (Flight flight : upcomingFlights) {
+            // Hitung Statistik Booking (Paid/Unpaid)
+            long paidCount = 0;
+            long unpaidCount = 0;
+            boolean isCustomerBookedAndPaid = false;
+
+            if (flight.getBookings() != null) {
+                for (Booking booking : flight.getBookings()) {
+                    if (booking.getIsDeleted()) continue;
+
+                    if (booking.getStatus() == 2) { // PAID
+                        paidCount++;
+                        
+                        // Cek kepemilikan untuk Customer
+                        if ("Customer".equals(userRole) && 
+                            booking.getContactEmail().equalsIgnoreCase(userEmail)) {
+                            isCustomerBookedAndPaid = true;
+                        }
+                    } else if (booking.getStatus() == 1) { // UNPAID
+                        unpaidCount++;
+                    }
+                }
+            }
+
+            // FILTERING KHUSUS CUSTOMER
+            // Kalau Customer LOGIN tapi GAK PUNYA tiket PAID di flight ini -> SKIP/HIDE
+            if ("Customer".equals(userRole) && !isCustomerBookedAndPaid) {
+                continue; 
+            }
+
+            // Hitung Sisa Waktu (Remaining Time)
+            long minutesBetween = java.time.Duration.between(now, flight.getDepartureTime()).toMinutes();
+            long hrs = minutesBetween / 60;
+            long mins = minutesBetween % 60;
+            String remainingTimeStr = String.format("%d hours %d mins", hrs, mins);
+
+            reminders.add(FlightReminderResponseDTO.builder()
+                    .flightNumber(flight.getId()) // Pake ID sebagai Flight Number
+                    .airline(flight.getAirline().getName())
+                    .origin(flight.getOriginAirportCode())
+                    .destination(flight.getDestinationAirportCode())
+                    .departureTime(flight.getDepartureTime())
+                    .remainingTime(remainingTimeStr)
+                    .status(getStatusString(flight.getStatus())) 
+                    .totalPaidBookings(paidCount)
+                    .totalUnpaidBookings(unpaidCount)
+                    .build());
+        }
+
+        return reminders;
+    }
+
+
+
+
+
 
     private FlightDetailResponse mapToFlightDetailResponse(Flight flight) {
         // Get airport details
@@ -332,6 +405,8 @@ public class FlightRestServiceImpl implements FlightRestService {
                                         seat.getPassenger().getFullName() : null)
                                     .build())
                             .collect(Collectors.toList());
+
+                    
                     
                     return FlightDetailResponse.ClassFlightDetailDTO.builder()
                             .id(cf.getId())
@@ -345,6 +420,14 @@ public class FlightRestServiceImpl implements FlightRestService {
                             .build();
                 })
                 .collect(Collectors.toList());
+
+            List<BookingSummaryDTO> bookings = flight.getBookings() != null
+                    ? flight.getBookings().stream()
+                        .map(this::mapToBookingDTO) 
+                        .collect(Collectors.toList())
+                    : null; 
+
+
         
         return FlightDetailResponse.builder()
                 .id(flight.getId())
@@ -374,9 +457,48 @@ public class FlightRestServiceImpl implements FlightRestService {
                 .createdAt(flight.getCreatedAt())
                 .updatedAt(flight.getUpdatedAt())
                 .classes(classes)
+                .bookings(bookings)
                 .build();
     }
 
+
+    private BookingSummaryDTO mapToBookingDTO(Booking booking) {
+        List<PassengerResponseDTO> passengerDTOs = booking.getBookingPassengers() != null 
+            ? booking.getBookingPassengers().stream()
+                .map(bp -> {
+                            Passenger p = bp.getPassenger(); 
+
+                            String seatCode = p.getSeatsList().stream()
+                                .filter(seat -> seat.getClassFlight().getId().equals(booking.getClassFlight().getId()))
+                                .findFirst()
+                                .map(seat -> seat.getSeatCode())
+                                .orElse(null);
+
+                            return PassengerResponseDTO.builder()
+                                .id(p.getId())
+                                .fullName(p.getFullName())
+                                .birthDate(p.getBirthDate())
+                                
+                                .gender(getGenderString(p.getGender())) 
+                                
+                                .idPassport(p.getIdPassport())
+                                .seatCode(seatCode)
+                                .build();
+                        })
+                .collect(Collectors.toList())
+            : new ArrayList<>();
+
+        return BookingSummaryDTO.builder()
+            .id(booking.getId())
+            .classType(booking.getClassFlight().getClassType())
+            .contactEmail(booking.getContactEmail())
+            
+            .status(getBookingStatusString(booking.getStatus())) 
+            
+            .passengerCount(booking.getBookingPassengers() != null ? booking.getBookingPassengers().size() : 0)
+            .passengers(passengerDTOs)
+            .build();
+    }
 
 
     private void validateFlightRequest(FlightCreateRequest request) {
@@ -584,6 +706,27 @@ public class FlightRestServiceImpl implements FlightRestService {
             case 4: return "Delayed";
             case 5: return "Cancelled";
             default: return "Unknown";
+        }
+    }
+
+
+    private String getBookingStatusString(Integer status) {
+        if (status == null) return "Unknown";
+        switch (status) {
+            case 1: return "Unpaid";
+            case 2: return "Paid";
+            case 3: return "Cancelled";
+            case 4: return "Rescheduled";
+            default: return "Unknown (" + status + ")";
+        }
+    }
+
+    private String getGenderString(Integer gender) {
+        if (gender == null) return "Unknown";
+        switch (gender) {
+            case 1: return "Male";
+            case 2: return "Female";
+            default: return "Other";
         }
     }
 

@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.security.access.prepost.PreAuthorize; 
+
 import java.util.Date;
 import java.util.List;
 
@@ -18,6 +20,9 @@ public class SeatController {
 
     private final SeatRestService seatService;
 
+
+    // Cek kursi kosong: Semua role butuh
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin', 'FlightAirline')")
     @GetMapping("/available/{classFlightId}") 
     public ResponseEntity<BaseResponseDTO<List<SeatResponse>>> getAvailableSeats(
             @PathVariable("classFlightId") Integer classFlightId) {
@@ -45,6 +50,9 @@ public class SeatController {
 
 
 
+
+    // Cek semua kursi (termasuk yang booked): Semua role butuh buat nampilin Seat Map (yg booked warna merah/disable)
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin', 'FlightAirline')")
     @GetMapping("/all/{classFlightId}") 
     public ResponseEntity<BaseResponseDTO<List<SeatResponse>>> getAllSeatsByClass(
             @PathVariable("classFlightId") Integer classFlightId) {

@@ -16,4 +16,5 @@ public class PassengerResponseDTO {
     private LocalDate birthDate;
     private String gender;
     private String idPassport;
+    private String seatCode;
 }

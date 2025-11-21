@@ -6,6 +6,7 @@ import apap.ti._5.flight_2306165931_be.restservice.airline.AirlineRestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Date;
@@ -18,6 +19,8 @@ public class AirlineController {
 
     private final AirlineRestService airlineService;
 
+    // // PBI-BE-F3: Get Total Airlines (Superadmin, Flight Airline)
+    // @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @GetMapping("/all")
     public ResponseEntity<BaseResponseDTO<List<AirlineResponse>>> getAllAirlines() {
         List<AirlineResponse> data = airlineService.getAllAirlines();

@@ -6,6 +6,7 @@ import apap.ti._5.flight_2306165931_be.restservice.booking.BookingRestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Date;
@@ -17,6 +18,10 @@ public class StatisticsController {
 
     private final BookingRestService bookingService;
 
+
+    // PBI-BE-F17: Booking Periodic Statistic
+    // cust gabisa akses.
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @GetMapping("/booking")
     public ResponseEntity<BaseResponseDTO<BookingStatsResponse>> getBookingStatistics(
             @RequestParam(required = false) Integer month,

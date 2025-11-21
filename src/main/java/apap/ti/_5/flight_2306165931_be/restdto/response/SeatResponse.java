@@ -11,7 +11,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SeatResponse {
     private Integer id;       
-    
     private String seatCode;
     private Boolean isBooked;
     private Integer classFlightId;

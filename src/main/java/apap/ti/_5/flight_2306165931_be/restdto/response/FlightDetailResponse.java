@@ -1,6 +1,7 @@
 package apap.ti._5.flight_2306165931_be.restdto.response;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -23,10 +24,12 @@ public class FlightDetailResponse {
     private String airplaneModel;
     private Integer airplaneSeatCapacity;
     private Integer airplaneManufactureYear;
+
     private String originAirportCode;
     private String originAirportName;
     private String originCity;
     private String originCountry;
+
     private String destinationAirportCode;
     private String destinationAirportName;
     private String destinationCity;
@@ -53,7 +56,8 @@ public class FlightDetailResponse {
     private LocalDateTime updatedAt;
     
     private List<ClassFlightDetailDTO> classes;
-    
+    private List<BookingSummaryDTO> bookings;
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

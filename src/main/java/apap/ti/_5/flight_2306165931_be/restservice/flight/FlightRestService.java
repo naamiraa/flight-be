@@ -2,6 +2,7 @@ package apap.ti._5.flight_2306165931_be.restservice.flight;
 
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightDetailResponse;
+import apap.ti._5.flight_2306165931_be.restdto.response.FlightReminderResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
 
 import java.util.List;
@@ -25,5 +26,8 @@ public interface FlightRestService {
     FlightDetailResponse getFlightDetail(String id);
 
     void cancelFlight(String flightId);
+
+
+    List<FlightReminderResponseDTO> getFlightReminders(Integer interval, String userRole, String userEmail);
 
 }

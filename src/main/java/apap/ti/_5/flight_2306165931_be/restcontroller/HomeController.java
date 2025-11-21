@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+
+import org.springframework.security.access.prepost.PreAuthorize; 
+
 import java.util.Date;
 
 @RestController
@@ -19,6 +22,7 @@ public class HomeController {
     
     private final HomeRestService homeService;
     
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @GetMapping
     public ResponseEntity<BaseResponseDTO<HomeResponseDTO>> getHome() {
         HomeResponseDTO data = homeService.getDashboardData();

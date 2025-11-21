@@ -12,6 +12,8 @@ import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.security.access.prepost.PreAuthorize; 
+
 import java.util.Date;
 import java.util.List;
 
@@ -22,6 +24,8 @@ public class PassengerController {
 
     private final PassengerRestService passengerService;
 
+    // Create Passenger: Customer butuh ini buat nambahin orang yg mau diajak terbang
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin')")
     @PostMapping("/create")
         public ResponseEntity<BaseResponseDTO<?>> createPassenger(
                 @Valid @RequestBody PassengerCreateRequest request,
@@ -53,6 +57,10 @@ public class PassengerController {
             }
         }
 
+
+
+        // Get All Passengers: Khusus Admin/Airline.
+        @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline', 'Customer')")
         @GetMapping("/all")
         public ResponseEntity<BaseResponseDTO<List<PassengerResponseDTO>>> getAllPassengers(
                 @RequestParam(required = false) String search) {

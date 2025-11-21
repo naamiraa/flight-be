@@ -9,9 +9,14 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.*;
+
+import org.springframework.security.core.Authentication;
+
 
 import java.util.Date;
 import java.util.List;
@@ -22,7 +27,10 @@ import java.util.List;
 public class BookingController {
     
     private final BookingRestServiceImpl bookingService;
-    
+   
+
+    // PBI-BE-F12: Get All Bookings
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin', 'FlightAirline')")
     @GetMapping("/all")
     public ResponseEntity<BaseResponseDTO<List<BookingResponse>>> getAllBookings(
             @RequestParam(required = false) String flightNumber,
@@ -30,8 +38,18 @@ public class BookingController {
             @RequestParam(required = false) String email,
             @RequestParam(required = false) Boolean isDeleted,
             @RequestParam(required = false) String search) {
+            // parameter @RequestHeader token
         
         try {
+            // Ambil info user dari Security Context (yang sudah diset oleh JwtTokenFilter)
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            String currentRole = auth.getAuthorities().iterator().next().getAuthority();
+            String currentUsername = auth.getName(); // Ini isinya email/username sesuai JwtTokenFilter tadi
+
+            if ("Customer".equals(currentRole)) {
+                email = currentUsername; 
+            }
+
             List<BookingResponse> bookings = bookingService.getAllBookings(
                 flightNumber, status, email, isDeleted, search
             );
@@ -52,7 +70,12 @@ public class BookingController {
                     ));
         }
     }
-    
+
+
+
+
+    // PBI-BE-F14: Detail Booking
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin')")
     @GetMapping("/{id}")
     public ResponseEntity<BaseResponseDTO<BookingResponse>> getBookingById(@PathVariable String id) {
         try {
@@ -74,6 +97,10 @@ public class BookingController {
         }
     }
     
+
+    // PBI-BE-F13: Create Booking
+    // FlightAirline TIDAK BOLEH booking tiket sendiri di PBI ini, cuma Customer & Superadmin
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin')")
     @PostMapping("/create")
     public ResponseEntity<BaseResponseDTO<?>> createBooking( 
             @Valid @RequestBody BookingCreateRequest request,
@@ -115,6 +142,9 @@ public class BookingController {
         }
     }
         
+
+    // PBI-BE-F16: Cancel Booking
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin')")
     @PostMapping("/{id}/delete")
         public ResponseEntity<BaseResponseDTO<Void>> cancelBooking(@PathVariable("id") String id) {
             try {
@@ -136,6 +166,9 @@ public class BookingController {
 
 
 
+
+    // PBI-BE-F15: Update Booking
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin')")
     @PutMapping("/{id}/update")
     public ResponseEntity<BaseResponseDTO<?>> updateBooking(
             @PathVariable("id") String id,

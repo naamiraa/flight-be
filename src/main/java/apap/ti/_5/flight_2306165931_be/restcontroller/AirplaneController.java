@@ -7,12 +7,14 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import apap.ti._5.flight_2306165931_be.restdto.request.Airplane.AirplaneCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirplaneResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restservice.airplane.AirplaneRestService;
+import io.swagger.v3.oas.annotations.Operation;
 
 import java.util.Date;
 import java.util.List;
@@ -24,6 +26,10 @@ public class AirplaneController {
     
     private final AirplaneRestService airplaneService;
    
+
+    // PBI-BE-F4: Get All Airplanes
+    @Operation(summary = "Get All airplanes", description = "Hanya bisa diakses oleh Superadmin dan FlightAirline")
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @GetMapping("/all")
     public ResponseEntity<BaseResponseDTO<List<AirplaneResponse>>> getAllAirplanes(
             @RequestParam(required = false) String airlineId,
@@ -44,6 +50,8 @@ public class AirplaneController {
     }
     
 
+    // Detail pesawat kayak All
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @GetMapping("/{id}")
     public ResponseEntity<BaseResponseDTO<AirplaneResponse>> getAirplaneById(@PathVariable String id) {
         try {
@@ -65,6 +73,8 @@ public class AirplaneController {
     }
     
     
+    // PBI-BE-F5: Create Airplane
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @PostMapping("/create")
     public ResponseEntity<BaseResponseDTO<?>> createAirplane(
             @Valid @RequestBody AirplaneCreateRequest dto,
@@ -106,7 +116,8 @@ public class AirplaneController {
     }
     
 
-    
+    // PBI-BE-F6: Delete Airplane
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @PostMapping("/{id}/delete")
     public ResponseEntity<BaseResponseDTO<Void>> deleteAirplane(@PathVariable String id) {
         try {
@@ -128,7 +139,8 @@ public class AirplaneController {
     }
 
     
-
+    // Activate (kayak Delete)
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
     @PostMapping("/{id}/activate")
     public ResponseEntity<BaseResponseDTO<Void>> activateAirplane(@PathVariable String id) {
         try {

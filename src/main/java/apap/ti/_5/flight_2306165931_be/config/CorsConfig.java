@@ -4,7 +4,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-
 import org.springframework.beans.factory.annotation.Value;
 
 @Configuration
@@ -18,11 +17,15 @@ public class CorsConfig {
         return new WebMvcConfigurer() {
             @Override
             public void addCorsMappings(CorsRegistry registry) {
-                String[] origins = allowedOrigins.split(",");
-                
+                // String[] origins = allowedOrigins.split(",");
+                String[] origins = (allowedOrigins != null && !allowedOrigins.isBlank())
+                        ? allowedOrigins.split(",")
+                        : new String[] { "http://localhost:5173" };
+
+
                 registry
                     .addMapping("/**")
-                    .allowedOrigins(origins)
+                    .allowedOriginPatterns(origins) 
                     .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                     .allowedHeaders("*")
                     .allowCredentials(true)
