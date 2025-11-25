@@ -26,4 +26,7 @@ public interface BookingRestService {
     BookingResponse updateBooking(String bookingId, BookingUpdateRequest request);
 
     BookingStatsResponse getBookingStats(Integer month, Integer year);
+
+
+    void updateStatusToPaid(String bookingId);
 }

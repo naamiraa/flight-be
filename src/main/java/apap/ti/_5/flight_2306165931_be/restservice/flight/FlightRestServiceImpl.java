@@ -6,7 +6,9 @@ import apap.ti._5.flight_2306165931_be.repository.AirplaneRepository;
 import apap.ti._5.flight_2306165931_be.repository.FlightRepository;
 import apap.ti._5.flight_2306165931_be.repository.SeatRepository;
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
-import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightRequest; 
+import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightUpdateRequest;
+import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightRequest;
+import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.BookingSummaryDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.ClassFlightResponseDTO;
@@ -16,7 +18,11 @@ import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.PassengerResponseDTO;
 import apap.ti._5.flight_2306165931_be.restservice.airport.AirportRestService;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+
+import org.springframework.security.core.Authentication;
 
 import java.util.stream.Collectors;
 
@@ -45,14 +51,17 @@ public class FlightRestServiceImpl implements FlightRestService {
             LocalDateTime departureTime_gte,
             String airlineId,
             Integer status,
-            Boolean isDeleted,
+            Boolean isDeleted, 
             String search) {
-
 
         List<Flight> allFlights = flightRepository.findAll();
 
-        final Boolean effectiveIsDeleted = (isDeleted != null) ? isDeleted : null;
         final String searchTerm = (search != null && !search.trim().isEmpty()) ? search.trim().toLowerCase() : null;
+
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean canViewDeleted = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("Superadmin") || a.getAuthority().equals("FlightAirline"));
+
 
         List<Flight> filteredFlights = allFlights.stream()
             .filter(f -> origin == null || origin.trim().isEmpty() ||
@@ -69,12 +78,24 @@ public class FlightRestServiceImpl implements FlightRestService {
 
             .filter(f -> status == null || (f.getStatus() != null && f.getStatus().equals(status)))
 
-            .filter(f -> effectiveIsDeleted == null || (f.getIsDeleted() != null && f.getIsDeleted().equals(effectiveIsDeleted)))
+
+            .filter(f -> {
+                if (!canViewDeleted) {
+                    return Boolean.FALSE.equals(f.getIsDeleted());
+                }
+
+                if (isDeleted != null) {
+                    return f.getIsDeleted().equals(isDeleted);
+                }
+
+                return Boolean.FALSE.equals(f.getIsDeleted());
+            })
 
             .filter(f -> searchTerm == null ||
-                            (f.getId() != null && f.getId().toLowerCase().contains(searchTerm)) ||
-                            (f.getAirline() != null && f.getAirline().getName() != null && f.getAirline().getName().toLowerCase().contains(searchTerm)) )
-            // order by
+                         (f.getId() != null && f.getId().toLowerCase().contains(searchTerm)) ||
+                         (f.getAirline() != null && f.getAirline().getName() != null && f.getAirline().getName().toLowerCase().contains(searchTerm)) )
+            
+            // ORDER BY DEPARTURE TIME ASC
             .sorted(Comparator.comparing(Flight::getDepartureTime, Comparator.nullsLast(Comparator.naturalOrder()))) 
             .collect(Collectors.toList());
 
@@ -98,6 +119,7 @@ public class FlightRestServiceImpl implements FlightRestService {
     }
 
 
+
     @Override
     public FlightResponse createFlight(FlightCreateRequest request) {
         // Validations
@@ -106,6 +128,10 @@ public class FlightRestServiceImpl implements FlightRestService {
         // Get airline and airplane
         Airline airline = airlineRepository.findById(request.getAirlineId())
                 .orElseThrow(() -> new RuntimeException("Airline not found"));
+
+        if (airline.getIsDeleted()) {
+            throw new RuntimeException("Airline is inactive");
+        }
 
         Airplane airplane = airplaneRepository.findById(request.getAirplaneId())
                 .orElseThrow(() -> new RuntimeException("Airplane not found"));
@@ -178,15 +204,25 @@ public class FlightRestServiceImpl implements FlightRestService {
 
     
     @Override
-    public FlightResponse updateFlight(String flightId, FlightCreateRequest request) {
+    public FlightResponse updateFlight(String flightId, FlightUpdateRequest request) {
         // Ambil flight yang ada
         Flight flight = flightRepository.findById(flightId)
                 .orElseThrow(() -> new RuntimeException("Flight not found"));
+        
+        if (flight.getIsDeleted()) {
+            throw new RuntimeException("Cannot update a deleted flight");
+        }
+
 
         Integer status = flight.getStatus();
         if (status == 3 || status == 5) {
             throw new RuntimeException("Cannot update a flight that is already Finished or Cancelled.");
         }
+
+        if (status != 1 && status != 4) {
+            throw new RuntimeException("Only flights with status Scheduled or Delayed can be updated");
+        }
+
 
         // Simpan jadwal lama
         LocalDateTime oldDeparture = flight.getDepartureTime();
@@ -245,12 +281,13 @@ public class FlightRestServiceImpl implements FlightRestService {
         Flight flight = flightRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Flight not found"));
 
-        // Update status if needed
-        updateFlightStatusIfNeeded(flight);
+        if (flight.getIsDeleted()) {
+            throw new RuntimeException("This flight has been deleted and cannot be viewed");
+        }
 
+        updateFlightStatusIfNeeded(flight);
         return mapToFlightDetailResponse(flight);
     }
-
 
 
     
@@ -288,11 +325,11 @@ public class FlightRestServiceImpl implements FlightRestService {
                 .filter(b -> !b.getIsDeleted())
                 .forEach(booking -> {
                     booking.setStatus(3); // Cancelled
-                    booking.setIsDeleted(true);
+                    // booking.setIsDeleted(true);
                 });
                 
         
-        releaseAllSeatsForFlight(flight);
+        // releaseAllSeatsForFlight(flight);
 
         // Update flight status to Cancelled and soft delete
         flight.setStatus(5); // Cancelled
@@ -300,8 +337,6 @@ public class FlightRestServiceImpl implements FlightRestService {
         
         flightRepository.save(flight);
     }
-
-
 
 
 
@@ -333,7 +368,8 @@ public class FlightRestServiceImpl implements FlightRestService {
                         
                         // Cek kepemilikan untuk Customer
                         if ("Customer".equals(userRole) && 
-                            booking.getContactEmail().equalsIgnoreCase(userEmail)) {
+                            booking.getContactEmail().equalsIgnoreCase(userEmail)) 
+                            {
                             isCustomerBookedAndPaid = true;
                         }
                     } else if (booking.getStatus() == 1) { // UNPAID
@@ -342,8 +378,7 @@ public class FlightRestServiceImpl implements FlightRestService {
                 }
             }
 
-            // FILTERING KHUSUS CUSTOMER
-            // Kalau Customer LOGIN tapi GAK PUNYA tiket PAID di flight ini -> SKIP/HIDE
+
             if ("Customer".equals(userRole) && !isCustomerBookedAndPaid) {
                 continue; 
             }
@@ -355,7 +390,7 @@ public class FlightRestServiceImpl implements FlightRestService {
             String remainingTimeStr = String.format("%d hours %d mins", hrs, mins);
 
             reminders.add(FlightReminderResponseDTO.builder()
-                    .flightNumber(flight.getId()) // Pake ID sebagai Flight Number
+                    .flightNumber(flight.getId())
                     .airline(flight.getAirline().getName())
                     .origin(flight.getOriginAirportCode())
                     .destination(flight.getDestinationAirportCode())
@@ -388,6 +423,10 @@ public class FlightRestServiceImpl implements FlightRestService {
         
         // Map status
         String statusStr = getStatusString(flight.getStatus());
+
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String role = auth.getAuthorities().iterator().next().getAuthority();
+        boolean isAdmin = role.equals("Superadmin") || role.equals("FlightAirline");
         
         // Map classes with seats
         List<FlightDetailResponse.ClassFlightDetailDTO> classes = flight.getClasses().stream()
@@ -401,8 +440,11 @@ public class FlightRestServiceImpl implements FlightRestService {
                                     .id(seat.getId())
                                     .seatCode(seat.getSeatCode())
                                     .isBooked(seat.getIsBooked())
-                                    .passengerName(seat.getPassenger() != null ? 
-                                        seat.getPassenger().getFullName() : null)
+                                    .passengerName(
+                                        isAdmin && seat.getPassenger() != null 
+                                                ? seat.getPassenger().getFullName()
+                                                : null
+                                )
                                     .build())
                             .collect(Collectors.toList());
 
@@ -743,39 +785,80 @@ public class FlightRestServiceImpl implements FlightRestService {
     }
 
 
-    private void updateClassFlights(Flight flight, List<ClassFlightRequest> classRequests) {
+
+    private void updateClassFlights(Flight flight, List<ClassFlightUpdateRequest> classRequests) {
+
         List<ClassFlight> existingClasses = flight.getClasses();
 
-        existingClasses.removeIf(cf -> classRequests.stream().noneMatch(req -> req.getClassType().equals(cf.getClassType())));
+        // Remove class yang tidak ada di request update
+        existingClasses.removeIf(cf ->
+                classRequests.stream().noneMatch(req -> req.getClassType().equals(cf.getClassType()))
+        );
 
-        for (ClassFlightRequest req : classRequests) {
+        for (ClassFlightUpdateRequest req : classRequests) {
+
             ClassFlight cf = existingClasses.stream()
                     .filter(c -> c.getClassType().equals(req.getClassType()))
                     .findFirst()
                     .orElse(null);
 
             if (cf != null) {
-                // Update kapasitas dan harga
-                int bookedSeats = cf.getSeatCapacity() - cf.getAvailableSeats();
+
+                int bookedSeats = seatRepository.countByClassFlight_IdAndIsBookedTrue(cf.getId());
+
                 if (req.getSeatCapacity() < bookedSeats) {
-                    throw new RuntimeException("Cannot reduce seats below booked seats for class " + cf.getClassType());
+                    throw new RuntimeException("Cannot reduce seat capacity below booked seats for class " + cf.getClassType());
                 }
-                cf.setSeatCapacity(req.getSeatCapacity());
-                cf.setAvailableSeats(req.getSeatCapacity() - bookedSeats);
+
+                int oldCapacity = cf.getSeatCapacity();
+                int newCapacity = req.getSeatCapacity();
+
+                // Update price
                 cf.setPrice(req.getPrice());
+                cf.setSeatCapacity(newCapacity);
+
+                // Tambah kapasitas kursi
+                if (newCapacity > oldCapacity) {
+                    int seatsToAdd = newCapacity - oldCapacity;
+                    List<Seat> newSeats = generateSeats(cf, flight.getId(), cf.getClassType(), seatsToAdd);
+                    cf.getClassSeats().addAll(newSeats);
+                }
+
+                // Kurangi kapasitas
+                if (newCapacity < oldCapacity) {
+                    List<Seat> removable = cf.getClassSeats().stream()
+                            .filter(s -> !s.getIsBooked())
+                            .sorted((a, b) -> b.getSeatCode().compareTo(a.getSeatCode()))
+                            .toList();
+
+                    int canRemove = oldCapacity - newCapacity;
+
+                    if (removable.size() < canRemove) {
+                        throw new RuntimeException("Cannot reduce seat capacity because some seats are booked");
+                    }
+
+                    for (int i = 0; i < canRemove; i++) {
+                        Seat seatToRemove = removable.get(i);
+                        cf.getClassSeats().remove(seatToRemove);
+                        seatRepository.delete(seatToRemove);
+                    }
+                }
+
+                // Update available seats
+                int updatedBooked = seatRepository.countByClassFlight_IdAndIsBookedTrue(cf.getId());
+                cf.setAvailableSeats(cf.getSeatCapacity() - updatedBooked);
+
             } else {
+                // Class baru
                 ClassFlight newClass = ClassFlight.builder()
                         .flight(flight)
                         .classType(req.getClassType())
                         .seatCapacity(req.getSeatCapacity())
-                        .availableSeats(req.getSeatCapacity()) 
+                        .availableSeats(req.getSeatCapacity())
                         .price(req.getPrice())
-                        .build(); 
+                        .build();
 
-                // generate seats
                 List<Seat> newSeats = generateSeats(newClass, flight.getId(), req.getClassType(), req.getSeatCapacity());
-
-                // set list kursi ke objek newClass
                 newClass.setClassSeats(newSeats);
 
                 existingClasses.add(newClass);
@@ -784,5 +867,6 @@ public class FlightRestServiceImpl implements FlightRestService {
 
         flight.setClasses(existingClasses);
     }
+
 
 }

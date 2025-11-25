@@ -62,4 +62,7 @@ public class Booking {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private List<BookingPassenger> bookingPassengers;
+
+    @Column(name = "user_id", nullable = false) 
+    private String userId;
 }

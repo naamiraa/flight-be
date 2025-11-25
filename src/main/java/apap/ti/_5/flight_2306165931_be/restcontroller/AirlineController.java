@@ -32,4 +32,12 @@ public class AirlineController {
                 data
         ));
     }
+
+
+    @PutMapping("/{id}/deactivate")
+    public ResponseEntity<?> deactivateAirline(@PathVariable String id) {
+        airlineService.deactivateAirline(id);
+        return ResponseEntity.ok("Airline berhasil dinonaktifkan");
+    }
+
 }

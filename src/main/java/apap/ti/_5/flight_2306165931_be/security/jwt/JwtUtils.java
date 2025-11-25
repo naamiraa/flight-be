@@ -36,5 +36,11 @@ public class JwtUtils {
         Map<String, Object> payload = parseTokenPayload(token);
         return payload != null ? (String) payload.get("email") : null;
     }
+
+    public String getUserIdFromToken(String token) {
+        Map<String, Object> payload = parseTokenPayload(token);
+        return payload != null ? (String) payload.get("id") : null;
+    }
+
 }
 

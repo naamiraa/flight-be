@@ -9,13 +9,15 @@ import org.springframework.http.*;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.filter.OncePerRequestFilter;
+
+
+import apap.ti._5.flight_2306165931_be.security.CustomUserDetails; 
 
 import java.io.IOException;
 import java.util.Collections;
@@ -31,7 +33,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
     @Autowired
     private RestTemplate restTemplate; // buat hit API
 
-    // Endpoint Nabee
+    // Endpoint Nabeel
     private final String AUTH_URL = "https://acc-be.beel.my.id/api/auth/me";
 
     @Override
@@ -55,9 +57,9 @@ public class JwtTokenFilter extends OncePerRequestFilter {
                 );
 
                 if (responseFromExternal.getStatusCode() == HttpStatus.OK) {
-                    // === TOKEN VALID ===
                     String role = jwtUtils.getRoleFromToken(token);
                     String email = jwtUtils.getEmailFromToken(token);
+                    String userId = jwtUtils.getUserIdFromToken(token);
 
                     // Fallback kalau data null
                     if (role == null) role = "Customer"; 
@@ -66,8 +68,8 @@ public class JwtTokenFilter extends OncePerRequestFilter {
                     // SET SECURITY CONTEXT (Biar @PreAuthorize jalan)
                     List<SimpleGrantedAuthority> authorities = Collections.singletonList(new SimpleGrantedAuthority(role));
                     
-                    // pake email sebagai username
-                    UserDetails userDetails = new User(email, "", authorities);
+
+                    UserDetails userDetails = new CustomUserDetails(userId, email, "", authorities);
                     
                     UsernamePasswordAuthenticationToken authentication = 
                             new UsernamePasswordAuthenticationToken(userDetails, null, authorities);

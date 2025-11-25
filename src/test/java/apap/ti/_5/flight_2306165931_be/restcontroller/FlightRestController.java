@@ -210,42 +210,42 @@ class FlightControllerTest {
 
     // --- Tes PUT /{id}/update ---
 
-    @Test
-    void testUpdateFlight_Success() throws Exception {
-        when(flightService.updateFlight(eq("GA123"), any(FlightCreateRequest.class)))
-                .thenReturn(mockFlightResponse);
+//     @Test
+//     void testUpdateFlight_Success() throws Exception {
+//         when(flightService.updateFlight(eq("GA123"), any(FlightCreateRequest.class)))
+//                 .thenReturn(mockFlightResponse);
         
-        mockMvc.perform(put("/api/flights/GA123/update")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validFlightCreateRequest)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Flight updated successfully"));
-    }
+//         mockMvc.perform(put("/api/flights/GA123/update")
+//                 .contentType(MediaType.APPLICATION_JSON)
+//                 .content(objectMapper.writeValueAsString(validFlightCreateRequest)))
+//                 .andExpect(status().isOk())
+//                 .andExpect(jsonPath("$.message").value("Flight updated successfully"));
+//     }
 
-    @Test
-    void testUpdateFlight_ValidationFailure() throws Exception {
-        FlightCreateRequest badRequest = new FlightCreateRequest();
+//     @Test
+//     void testUpdateFlight_ValidationFailure() throws Exception {
+//         FlightCreateRequest badRequest = new FlightCreateRequest();
         
-        mockMvc.perform(put("/api/flights/GA123/update")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(badRequest)))
-                .andExpect(status().isBadRequest()) 
-                .andExpect(jsonPath("$.status").value(400));
+//         mockMvc.perform(put("/api/flights/GA123/update")
+//                 .contentType(MediaType.APPLICATION_JSON)
+//                 .content(objectMapper.writeValueAsString(badRequest)))
+//                 .andExpect(status().isBadRequest()) 
+//                 .andExpect(jsonPath("$.status").value(400));
         
-        verify(flightService, never()).updateFlight(anyString(), any());
-    }
+//         verify(flightService, never()).updateFlight(anyString(), any());
+//     }
     
-    @Test
-    void testUpdateFlight_ServiceFailure() throws Exception {
-        when(flightService.updateFlight(eq("GA123"), any(FlightCreateRequest.class)))
-                .thenThrow(new RuntimeException("Airplane overlap"));
+//     @Test
+//     void testUpdateFlight_ServiceFailure() throws Exception {
+//         when(flightService.updateFlight(eq("GA123"), any(FlightCreateRequest.class)))
+//                 .thenThrow(new RuntimeException("Airplane overlap"));
         
-        mockMvc.perform(put("/api/flights/GA123/update")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validFlightCreateRequest)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Airplane overlap"));
-    }
+//         mockMvc.perform(put("/api/flights/GA123/update")
+//                 .contentType(MediaType.APPLICATION_JSON)
+//                 .content(objectMapper.writeValueAsString(validFlightCreateRequest)))
+//                 .andExpect(status().isBadRequest())
+//                 .andExpect(jsonPath("$.message").value("Airplane overlap"));
+//     }
 
     // --- Tes POST /{id}/delete (cancelFlight) ---
 

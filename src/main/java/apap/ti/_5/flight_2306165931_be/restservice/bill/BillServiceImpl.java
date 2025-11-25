@@ -1,0 +1,258 @@
+package apap.ti._5.flight_2306165931_be.restservice.bill;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import apap.ti._5.flight_2306165931_be.model.Bill;
+import apap.ti._5.flight_2306165931_be.model.ServiceName;
+import apap.ti._5.flight_2306165931_be.model.Status;
+import apap.ti._5.flight_2306165931_be.repository.BillRepository;
+import apap.ti._5.flight_2306165931_be.restdto.request.Bill.CreateBillRequestDTO;
+import apap.ti._5.flight_2306165931_be.restdto.request.Bill.PayBillRequestDTO;
+import apap.ti._5.flight_2306165931_be.restdto.response.BillResponseDTO;
+import apap.ti._5.flight_2306165931_be.restdto.external.ProfileResponseDTO;
+import apap.ti._5.flight_2306165931_be.restservice.external.ProfileExternalService;
+
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class BillServiceImpl implements BillService {
+
+    private final BillRepository billRepository;
+    private final RestTemplate restTemplate;
+    
+    // Inject Service External Baru
+    private final ProfileExternalService profileExternalService; 
+
+    @Override
+    public BillResponseDTO createBill(CreateBillRequestDTO request) {
+        Bill bill = new Bill();
+        bill.setCustomerId(request.getCustomerId());
+        bill.setServiceName(request.getServiceName());
+        bill.setServiceReferenceId(request.getServiceReferenceId());
+        bill.setDescription(request.getDescription());
+        bill.setAmount(request.getAmount());
+        // bill.setDueDate(request.getDueDate());
+        bill.setStatus(Status.UNPAID);
+        bill.setPaymentTimestamp(null);
+        Bill savedBill = billRepository.save(bill);
+        return BillResponseDTO.fromEntity(savedBill);
+    }
+
+    @Override
+    public BillResponseDTO getBillById(String billId) {
+        Bill bill = billRepository.findById(billId)
+                .orElseThrow(() -> new RuntimeException("Bill not found with ID: " + billId));
+        return BillResponseDTO.fromEntity(bill);
+    }
+
+    @Override
+    public List<BillResponseDTO> getAllBills(String customerId, ServiceName serviceName, Status status) {
+        
+        List<Bill> allBills = billRepository.findAll();
+
+        List<Bill> filteredBills = allBills.stream()
+                
+                // Filter by customerId (jika ada)
+                .filter(bill -> customerId == null || customerId.isEmpty() ||
+                        (bill.getCustomerId() != null && 
+                         bill.getCustomerId().toLowerCase().contains(customerId.toLowerCase()))) // Pake contains & lowercase
+                
+                // Filter by serviceName (jika ada)
+                .filter(bill -> serviceName == null ||
+                        (bill.getServiceName() != null && bill.getServiceName().equals(serviceName)))
+                
+                // Filter by status (jika ada)
+                .filter(bill -> status == null ||
+                        (bill.getStatus() != null && bill.getStatus().equals(status)))
+                
+                .collect(Collectors.toList());
+
+        return filteredBills.stream()
+                .map(BillResponseDTO::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<BillResponseDTO> getBillsByCustomer(String customerId, Status status, String sort) {
+        List<Bill> bills = billRepository.findByCustomerId(customerId);
+
+        List<Bill> filteredBills = bills.stream()
+                // Filter by status (jika ada)
+                .filter(bill -> status == null ||
+                        (bill.getStatus() != null && bill.getStatus().equals(status)))
+                .collect(Collectors.toList());
+
+        if (sort != null && !sort.isEmpty()) {
+            try {
+                String[] sortParams = sort.split(",");
+                String field = sortParams[0];
+                String direction = sortParams.length > 1 ? sortParams[1] : "asc";
+
+                Comparator<Bill> comparator = null;
+                
+                if (field.equalsIgnoreCase("createdAt")) {
+                    comparator = Comparator.comparing(Bill::getCreatedAt);
+                } else if (field.equalsIgnoreCase("serviceName")) {
+                    comparator = Comparator.comparing(Bill::getServiceName);
+                } 
+
+                if (comparator != null) {
+                    if (direction.equalsIgnoreCase("desc")) {
+                        comparator = comparator.reversed();
+                    }
+                    filteredBills.sort(comparator);
+                }
+            } catch (Exception e) {
+                System.err.println("Invalid sort parameter: " + sort);
+            }
+        }
+
+        return filteredBills.stream()
+                .map(BillResponseDTO::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<BillResponseDTO> getBillsByService(ServiceName serviceName, Status status, String customerId) {
+        List<Bill> bills = billRepository.findByServiceName(serviceName);
+
+        List<Bill> filteredBills = bills.stream()
+                // Filter by status (jika ada)
+                .filter(bill -> status == null ||
+                        (bill.getStatus() != null && bill.getStatus().equals(status)))
+                
+                // Filter by customerId (jika ada)
+                .filter(bill -> customerId == null || customerId.isEmpty() ||
+                        (bill.getCustomerId() != null && 
+                         bill.getCustomerId().toLowerCase().contains(customerId.toLowerCase())))
+                
+                .collect(Collectors.toList());
+
+        return filteredBills.stream()
+                .map(BillResponseDTO::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public BillResponseDTO payBill(String billId, PayBillRequestDTO request, String token) {
+        Bill bill = billRepository.findById(billId)
+                .orElseThrow(() -> new RuntimeException("Bill not found with ID: " + billId));
+        
+        if (bill.getStatus() == Status.PAID) {
+            throw new RuntimeException("Bill is already paid.");
+        }
+
+        ProfileResponseDTO userProfile = profileExternalService.getUserProfile(token);
+        
+        if (userProfile == null) {
+            throw new RuntimeException("Failed to retrieve user profile information.");
+        }
+
+        if (!bill.getCustomerId().equals(userProfile.getId())) {
+             throw new RuntimeException("Unauthorized: You can only pay your own bills.");
+        }
+
+        // Validasi Kupon FAKE
+        long amountToPay = bill.getAmount();
+        if (request != null && request.getCouponCode() != null) {
+            double discountPercent = fakeValidateCoupon(request.getCouponCode()); 
+            amountToPay = (long) (bill.getAmount() * (100.0 - discountPercent) / 100.0);
+        }
+
+        // Cek Saldo
+        long userBalance = userProfile.getSaldo();
+        
+        if (userBalance < amountToPay) {
+            throw new RuntimeException("User balance insufficient, please Top Up balance.");
+        }
+
+        // POTONG SALDO
+        long newBalance = userBalance - amountToPay;
+        profileExternalService.updateUserBalance(token, userProfile.getId(), newBalance, userProfile);
+
+        // Update Status Bill
+        bill.setStatus(Status.PAID);
+        bill.setPaymentTimestamp(LocalDateTime.now());
+        Bill paidBill = billRepository.save(bill);
+
+        // Callback
+        sendCallbackToService(bill.getServiceName(), bill.getServiceReferenceId());
+        
+        //Tambah Poin FAKE
+        fakeAddLoyaltyPoints(bill.getCustomerId(), bill.getAmount());
+
+        return BillResponseDTO.fromEntity(paidBill);
+    }
+
+
+
+    private double fakeValidateCoupon(String couponCode) {
+        if (couponCode.equalsIgnoreCase("DISKON10")) {
+            System.out.println("[FAKE] Kupon DISKON10 valid, diskon 10%");
+            return 10.0;
+        }
+        return 0.0;
+    }
+
+    private void sendCallbackToService(ServiceName serviceName, String referenceId) {
+        String callbackUrl = "";
+
+        try {
+            switch (serviceName) {
+                case FLIGHT:
+                    // Arahkan ke Endpoint di BookingController
+                    // Endpoint ini tugasnya mengubah status Booking menjadi PAID (2)
+                    callbackUrl = "http://localhost:8080/api/bookings/" + referenceId + "/payment-success";
+                    
+                    restTemplate.put(callbackUrl, null);
+                    
+                    System.out.println("[CALLBACK] Sukses mengirim update ke Flight Booking ID: " + referenceId);
+                    break;
+
+                case ACCOMMODATION:
+                    // cek lg nanti
+                    // callbackUrl = "http://localhost:8081/api/accomodation/" + referenceId + "/pay";
+                    // restTemplate.put(callbackUrl, null);
+                    break;
+                
+                // case lain
+                
+                default:
+                    System.out.println("[CALLBACK] No callback defined for service: " + serviceName);
+            }
+        } catch (Exception e) {
+            System.err.println("[CALLBACK] ERROR: Gagal mengirim callback ke " + serviceName + ". " + e.getMessage());
+        }
+    }
+    
+    private void fakeAddLoyaltyPoints(String customerId, long amount) {
+        long points = amount / 1000;
+        System.out.println("[FAKE] Added " + points + " loyalty points to user " + customerId);
+    }
+
+
+    @Override
+    public void updateBillAmount(ServiceName serviceName, String serviceReferenceId, Long newAmount) {
+        Bill bill = billRepository.findByServiceNameAndServiceReferenceId(serviceName, serviceReferenceId)
+                .orElse(null);
+
+        if (bill != null) {
+            if (bill.getStatus() == Status.UNPAID) {
+                bill.setAmount(newAmount);
+                billRepository.save(bill);
+                System.out.println("LOG: Bill amount updated for " + serviceName + " ID: " + serviceReferenceId);
+            } else {
+                System.out.println("LOG: Cannot update Bill. Status is already " + bill.getStatus());
+            }
+        } else {
+            System.err.println("LOG: Bill not found for " + serviceName + " ID: " + serviceReferenceId);
+            throw new RuntimeException("Bill not found for the given reference ID"); 
+        }
+    }
+}

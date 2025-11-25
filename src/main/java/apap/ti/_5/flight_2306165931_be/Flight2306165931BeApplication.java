@@ -96,6 +96,7 @@ public class Flight2306165931BeApplication {
                         .id(airlineId)
                         .name(faker.company().name() + " Airlines")
                         .country(faker.country().name())
+                        .isDeleted(false)
                         .build();
 
                 airlineRepository.save(airline);

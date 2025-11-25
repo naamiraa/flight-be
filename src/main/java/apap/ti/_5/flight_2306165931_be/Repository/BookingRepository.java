@@ -60,7 +60,20 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
            "AND b.isDeleted = false")
     List<Booking> findActiveBookingsByPassenger(@Param("passenger") Passenger passenger);
 
-    
+
+
+    // Cari semua booking untuk flight tertentu dengan status tertentu
+    List<Booking> findByFlight_IdAndStatusIn(String flightId, List<Integer> statuses);
+
+
+
+    @Query("SELECT b FROM Booking b " +
+       "WHERE MONTH(b.createdAt) = :month AND YEAR(b.createdAt) = :year " +
+       "AND b.status IN :statuses")
+    List<Booking> findByMonthYearAndStatusIn(@Param("month") int month,
+                                            @Param("year") int year,
+                                            @Param("statuses") List<Integer> statuses);
+
 
 
 

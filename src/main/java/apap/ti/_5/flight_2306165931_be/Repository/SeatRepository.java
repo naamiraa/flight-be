@@ -20,6 +20,8 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
 
     // Untuk validasi jumlah kursi yang tersedia
     long countByClassFlight_IdAndIsBookedFalse(Integer classFlightId);
+
+    int countByClassFlight_IdAndIsBookedTrue(Integer classFlightId);
     
     // Find seat by code
     // Seat findBySeatCode(String seatCode);
@@ -28,6 +30,7 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
 
     // long countByClassFlightIdAndIsBookedFalse(Integer classFlightId);
 
+    List<Seat> findByClassFlight_IdOrderBySeatCodeAsc(Integer classFlightId);
 
     /*
      * ambil SEMUA kursi (booked atau tidak) 

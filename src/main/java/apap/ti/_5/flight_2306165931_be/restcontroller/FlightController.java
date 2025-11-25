@@ -4,6 +4,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
+import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightUpdateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.ClassFlightResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightDetailResponse;
@@ -103,7 +104,6 @@ public class FlightController {
 
     // PBI-BE-F9: Create Flight (Hanya Admin & Maskapai)
     @PreAuthorize("hasAnyAuthority('Superadmin', 'FlightAirline')")
-    // --- createFlight  ---
     @PostMapping("/create")
     public ResponseEntity<BaseResponseDTO<?>> createFlight( 
             @Valid @RequestBody FlightCreateRequest request,
@@ -161,7 +161,7 @@ public class FlightController {
     @PutMapping("/{id}/update")
     public ResponseEntity<BaseResponseDTO<?>> updateFlight( 
             @PathVariable String id,
-            @Valid @RequestBody FlightCreateRequest request, 
+            @Valid @RequestBody FlightUpdateRequest request, 
             BindingResult bindingResult
     ) {
         if (bindingResult.hasFieldErrors()) {
@@ -266,27 +266,26 @@ public class FlightController {
 
 
 
- // PBI-BE-F18: Flight Schedule Reminder
+    // PBI-BE-F18: Flight Schedule Reminder
     @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin', 'FlightAirline')")
     @GetMapping("/reminder")
     public ResponseEntity<BaseResponseDTO<List<FlightReminderResponseDTO>>> getFlightReminder(
             @RequestParam(required = false) Integer interval) {        
         try {
-            // Ambil Info User LANGSUNG dari Security Context (Hasil JwtTokenFilter)
+            // Ambil Info User dari Security Context (Hasil JwtTokenFilter)
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             
-            String role = "Customer"; // Default
+            String role = "Customer";
             String email = "";
             
             if (auth != null && auth.isAuthenticated()) {
                 // Role diambil dari authority pertama
                 role = auth.getAuthorities().stream().findFirst()
                         .map(a -> a.getAuthority()).orElse("Customer");
-                // Username/Email diambil dari principal
                 email = auth.getName(); 
             }
 
-            // Panggil Service (Parameter role & email sudah terisi otomatis)
+            // Panggil Service 
             List<FlightReminderResponseDTO> reminders = flightService.getFlightReminders(interval, role, email);
 
             return ResponseEntity.ok(new BaseResponseDTO<>(

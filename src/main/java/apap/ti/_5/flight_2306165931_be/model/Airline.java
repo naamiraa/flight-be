@@ -40,4 +40,7 @@ public class Airline {
     
     @OneToMany(mappedBy = "airline", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Flight> flights;
+
+    @Column(nullable = false)
+    private Boolean isDeleted = false;
 }

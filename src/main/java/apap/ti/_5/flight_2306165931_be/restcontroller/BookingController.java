@@ -38,18 +38,8 @@ public class BookingController {
             @RequestParam(required = false) String email,
             @RequestParam(required = false) Boolean isDeleted,
             @RequestParam(required = false) String search) {
-            // parameter @RequestHeader token
         
         try {
-            // Ambil info user dari Security Context (yang sudah diset oleh JwtTokenFilter)
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            String currentRole = auth.getAuthorities().iterator().next().getAuthority();
-            String currentUsername = auth.getName(); // Ini isinya email/username sesuai JwtTokenFilter tadi
-
-            if ("Customer".equals(currentRole)) {
-                email = currentUsername; 
-            }
-
             List<BookingResponse> bookings = bookingService.getAllBookings(
                 flightNumber, status, email, isDeleted, search
             );
@@ -199,6 +189,32 @@ public class BookingController {
                             e.getMessage(), 
                             new Date(), 
                             null));
+        }
+    }
+
+
+    // === INTERNAL CALLBACK ENDPOINT ===
+    // Endpoint ini dipanggil oleh BillService ketika pembayaran lunas
+    @PreAuthorize("permitAll()") 
+    @PutMapping("/{bookingId}/payment-success")
+    public ResponseEntity<BaseResponseDTO<String>> confirmPayment(@PathVariable String bookingId) {
+        try {
+            // Panggil service untuk update status booking jadi PAID
+            bookingService.updateStatusToPaid(bookingId);
+            
+            return ResponseEntity.ok(new BaseResponseDTO<>(
+                    HttpStatus.OK.value(),
+                    "Booking payment status updated to PAID",
+                    new Date(),
+                    null
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new BaseResponseDTO<>(
+                    HttpStatus.BAD_REQUEST.value(),
+                    e.getMessage(),
+                    new Date(),
+                    null
+            ));
         }
     }
 }

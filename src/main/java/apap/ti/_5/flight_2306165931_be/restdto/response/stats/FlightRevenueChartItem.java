@@ -11,4 +11,8 @@ import java.math.BigDecimal;
 public class FlightRevenueChartItem {
     private String flightId;
     private BigDecimal totalRevenue;
+    private String airlineName;
+    private String originAirportCode;
+    private String destinationAirportCode;
+    private int totalBookings;
 }

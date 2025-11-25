@@ -69,4 +69,6 @@ public class BookingResponse {
         private String idPassport;
         private String seatCode;
     }
+
+    private String flightWarning;
 }
