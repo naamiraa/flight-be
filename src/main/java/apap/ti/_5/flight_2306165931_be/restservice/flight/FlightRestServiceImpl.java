@@ -342,7 +342,7 @@ public class FlightRestServiceImpl implements FlightRestService {
 
 
     @Override
-    public List<FlightReminderResponseDTO> getFlightReminders(Integer interval, String userRole, String userEmail) {
+    public List<FlightReminderResponseDTO> getFlightReminders(Integer interval, String userRole, String userId) {
         int hours = (interval == null || interval < 0) ? 3 : interval;
 
         LocalDateTime now = LocalDateTime.now();
@@ -366,11 +366,10 @@ public class FlightRestServiceImpl implements FlightRestService {
                     if (booking.getStatus() == 2) { // PAID
                         paidCount++;
                         
-                        // Cek kepemilikan untuk Customer
-                        if ("Customer".equals(userRole) && 
-                            booking.getContactEmail().equalsIgnoreCase(userEmail)) 
-                            {
-                            isCustomerBookedAndPaid = true;
+                        if ("Customer".equals(userRole)) {
+                            if (booking.getUserId() != null && booking.getUserId().equals(userId)) {
+                                isCustomerBookedAndPaid = true;
+                            }
                         }
                     } else if (booking.getStatus() == 1) { // UNPAID
                         unpaidCount++;

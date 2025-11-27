@@ -272,21 +272,20 @@ public class FlightController {
     public ResponseEntity<BaseResponseDTO<List<FlightReminderResponseDTO>>> getFlightReminder(
             @RequestParam(required = false) Integer interval) {        
         try {
-            // Ambil Info User dari Security Context (Hasil JwtTokenFilter)
+
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            String role = auth.getAuthorities().iterator().next().getAuthority();
             
-            String role = "Customer";
-            String email = "";
-            
-            if (auth != null && auth.isAuthenticated()) {
-                // Role diambil dari authority pertama
-                role = auth.getAuthorities().stream().findFirst()
-                        .map(a -> a.getAuthority()).orElse("Customer");
-                email = auth.getName(); 
+            String userId = "";
+            if (auth.getPrincipal() instanceof apap.ti._5.flight_2306165931_be.security.CustomUserDetails) {
+                var user = (apap.ti._5.flight_2306165931_be.security.CustomUserDetails) auth.getPrincipal();
+                userId = user.getId(); // Ambil UUID
+            } else {
+                userId = auth.getName(); 
             }
 
-            // Panggil Service 
-            List<FlightReminderResponseDTO> reminders = flightService.getFlightReminders(interval, role, email);
+            // Kirim userId ke service
+            List<FlightReminderResponseDTO> reminders = flightService.getFlightReminders(interval, role, userId);
 
             return ResponseEntity.ok(new BaseResponseDTO<>(
                     HttpStatus.OK.value(),
