@@ -149,6 +149,7 @@ public class BookingRestServiceImpl implements BookingRestService{
 
 
     @Override
+    @Transactional
     public BookingResponse createBooking(BookingCreateRequest request) {
         
         // Validasi Flight & Class Flight 

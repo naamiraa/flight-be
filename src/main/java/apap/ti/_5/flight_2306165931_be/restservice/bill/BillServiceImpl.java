@@ -12,6 +12,8 @@ import apap.ti._5.flight_2306165931_be.restdto.request.Bill.CreateBillRequestDTO
 import apap.ti._5.flight_2306165931_be.restdto.request.Bill.PayBillRequestDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.BillResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.external.ProfileResponseDTO;
+import apap.ti._5.flight_2306165931_be.restdto.external.loyalty.UseCouponResponseDTO;
+import apap.ti._5.flight_2306165931_be.restservice.external.LoyaltyExternalService;
 import apap.ti._5.flight_2306165931_be.restservice.external.ProfileExternalService;
 
 import java.time.LocalDateTime;
@@ -25,6 +27,7 @@ public class BillServiceImpl implements BillService {
 
     private final BillRepository billRepository;
     private final RestTemplate restTemplate;
+    private final LoyaltyExternalService loyaltyExternalService;
     
     // Inject Service External Baru
     private final ProfileExternalService profileExternalService; 
@@ -158,11 +161,28 @@ public class BillServiceImpl implements BillService {
              throw new RuntimeException("Unauthorized: You can only pay your own bills.");
         }
 
-        // Validasi Kupon FAKE
+        // Validasi Kupon
         long amountToPay = bill.getAmount();
-        if (request != null && request.getCouponCode() != null) {
-            double discountPercent = fakeValidateCoupon(request.getCouponCode()); 
-            amountToPay = (long) (bill.getAmount() * (100.0 - discountPercent) / 100.0);
+        if (request != null && request.getCouponCode() != null && !request.getCouponCode().isEmpty()) {
+            
+            UseCouponResponseDTO couponResult = loyaltyExternalService.redeemCoupon(
+                userProfile.getId(), 
+                request.getCouponCode()
+            );
+
+            // Cek apakah valid
+            if (Boolean.TRUE.equals(couponResult.getIsValid())) {
+                double discountPercent = couponResult.getPercentOff();
+                amountToPay = (long) (bill.getAmount() * (100.0 - discountPercent) / 100.0);
+                System.out.println("Coupon Applied! Discount: " + discountPercent + "%");
+
+                // Update harga asli di Bill supaya di database berubah jadi harga diskon
+                bill.setAmount(amountToPay);
+            } else {
+                // Jika requirement minta error kalau kupon salah:
+                throw new RuntimeException("Coupon failed: " + couponResult.getMessage());
+                // Jika requirement boleh lanjut tanpa kupon, hapus throw exception di atas.
+            }
         }
 
         // Cek Saldo
@@ -184,21 +204,23 @@ public class BillServiceImpl implements BillService {
         // Callback
         sendCallbackToService(bill.getServiceName(), bill.getServiceReferenceId());
         
-        //Tambah Poin FAKE
-        fakeAddLoyaltyPoints(bill.getCustomerId(), bill.getAmount());
+        // //Tambah Poin FAKE
+        // fakeAddLoyaltyPoints(bill.getCustomerId(), bill.getAmount());
+
+        loyaltyExternalService.addLoyaltyPoints(userProfile.getId(), amountToPay);
 
         return BillResponseDTO.fromEntity(paidBill);
     }
 
 
 
-    private double fakeValidateCoupon(String couponCode) {
-        if (couponCode.equalsIgnoreCase("DISKON10")) {
-            System.out.println("[FAKE] Kupon DISKON10 valid, diskon 10%");
-            return 10.0;
-        }
-        return 0.0;
-    }
+    // private double fakeValidateCoupon(String couponCode) {
+    //     if (couponCode.equalsIgnoreCase("DISKON10")) {
+    //         System.out.println("[FAKE] Kupon DISKON10 valid, diskon 10%");
+    //         return 10.0;
+    //     }
+    //     return 0.0;
+    // }
 
     private void sendCallbackToService(ServiceName serviceName, String referenceId) {
         String callbackUrl = "";

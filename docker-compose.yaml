@@ -1,15 +1,40 @@
+version: '3.8'
+
 services:
+  flight-app:
+    build:
+      context: . 
+      dockerfile: Dockerfile
+    container_name: flight-be
+    ports:
+      - "8080:8080" 
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://flight-db:5432/flight-2306165931
+      - SPRING_DATASOURCE_USERNAME=travelapap
+      - SPRING_DATASOURCE_PASSWORD=2306165931
+      # API Keys
+      - FLIGHT_API_KEY=${FLIGHT_API_KEY}
+      - LOYALTY_API_KEY=${LOYALTY_API_KEY}
+      - EXTERNAL_LOYALTY_URL=${EXTERNAL_LOYALTY_URL}
+
+      # - JWT_SECRET_KEY=Bismillahtravelapapflight2306165931YAY
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS}
+    depends_on:
+      - flight-db
+
+  # === DATABASE (Flight) ===
   flight-db:
     image: postgres:17.5-alpine
+    container_name: flight-db
     ports:
-      - '35002:5432'
-    restart: 'no'
+      - "35002:5432" # Flight 
     environment:
       - POSTGRES_USER=travelapap
       - POSTGRES_PASSWORD=2306165931
       - POSTGRES_DB=flight-2306165931
     volumes:
       - flight-db:/var/lib/postgresql/data
+
 volumes:
   flight-db:
     driver: local

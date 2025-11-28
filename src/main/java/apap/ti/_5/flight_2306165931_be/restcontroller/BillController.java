@@ -17,6 +17,8 @@ import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError; 
 
+import org.springframework.beans.factory.annotation.Value;
+
 import java.util.Date;
 import java.util.List;
 
@@ -31,8 +33,9 @@ public class BillController {
     @PostMapping("/create")
     public ResponseEntity<BaseResponseDTO<?>> createBill(
             @Valid @RequestBody CreateBillRequestDTO request,
-            BindingResult bindingResult 
+            BindingResult bindingResult
     ) {
+       
         if (bindingResult.hasFieldErrors()) {
             StringBuilder errorMessages = new StringBuilder();
             List<FieldError> errors = bindingResult.getFieldErrors();
@@ -42,29 +45,22 @@ public class BillController {
             String message = errorMessages.substring(0, errorMessages.length() - 2);
 
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new BaseResponseDTO<>(
-                    HttpStatus.BAD_REQUEST.value(),
-                    message,
-                    new Date(),
-                    null
+                    HttpStatus.BAD_REQUEST.value(), message, new Date(), null
             ));
         }
+
         try {
             BillResponseDTO responseDTO = billService.createBill(request);
             return ResponseEntity.status(HttpStatus.CREATED).body(new BaseResponseDTO<>(
-                    HttpStatus.CREATED.value(),
-                    "Bill created successfully",
-                    new Date(),
-                    responseDTO
+                    HttpStatus.CREATED.value(), "Bill created successfully", new Date(), responseDTO
             ));
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new BaseResponseDTO<>(
-                    HttpStatus.BAD_REQUEST.value(),
-                    e.getMessage(), 
-                    new Date(),
-                    null
+                    HttpStatus.BAD_REQUEST.value(), e.getMessage(), new Date(), null
             ));
         }
     }
+
 
     @GetMapping("/detail/{billId}")
     public ResponseEntity<BaseResponseDTO<?>> getBillById(@PathVariable String billId) {
@@ -162,7 +158,7 @@ public class BillController {
     public ResponseEntity<BaseResponseDTO<?>> payBill(
             @PathVariable String billId,
             @RequestBody(required = false) PayBillRequestDTO request,
-            @RequestHeader("Authorization") String token // <--- Tangkap Token
+            @RequestHeader("Authorization") String token 
     ) {
         try {
             String jwtToken = token.substring(7);

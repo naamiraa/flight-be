@@ -17,3 +17,14 @@ spring:
             ddl-auto: update
 external:
     accommodation-url: "https://acc-be.beel.my.id/api"
+    loyalty-url: "http://localhost:8082/api/loyalty"
+
+
+
+flight:
+  api:
+    key: ${FLIGHT_API_KEY}
+
+loyalty:
+  api:
+    key: ${LOYALTY_API_KEY}
