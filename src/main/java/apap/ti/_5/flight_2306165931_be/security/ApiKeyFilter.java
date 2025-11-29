@@ -17,7 +17,6 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     @Value("${flight.api.key}") 
     private String apiKey;
 
-    // WAJIB pakai API Key (bukan JWT)
     private final List<String> protectedPaths = List.of(
             "/api/bill/create",
             "/api/bill/update"
@@ -32,10 +31,8 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         boolean needApiKey = protectedPaths.stream().anyMatch(path::startsWith);
 
         if (needApiKey) {
-            // Ambil header "API-KEY" 
             String requestApiKey = request.getHeader("API-KEY");
 
-            // Kalau key kosong ATAU key tidak cocok
             if (requestApiKey == null || !requestApiKey.equals(apiKey)) {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 response.getWriter().write("{\"status\": 401, \"message\": \"Unauthorized: Invalid API Key\"}");

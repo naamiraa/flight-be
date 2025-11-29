@@ -1,6 +1,11 @@
 package apap.ti._5.flight_2306165931_be.restservice.bill;
 
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -29,8 +34,18 @@ public class BillServiceImpl implements BillService {
     private final RestTemplate restTemplate;
     private final LoyaltyExternalService loyaltyExternalService;
     
-    // Inject Service External Baru
     private final ProfileExternalService profileExternalService; 
+
+    @Value("${flight.key-out.vehicle}") private String vehicleApiKey;
+    @Value("${external.vehicle-url}") private String vehicleBaseUrl;
+
+    @Value("${flight.key-out.accommodation}") private String accommodationApiKey;
+    @Value("${external.accommodation-url}") private String accommodationBaseUrl;
+    @Value("${external.tourpackage-url}") private String tourPackageBaseUrl;
+    @Value("${flight.key-out.tourpackage}") private String tourPackageApiKey;
+
+    @Value("${flight.key-out.insurance}") private String insuranceApiKey; // 🆕 Kunci untuk Insurance
+    @Value("${external.insurance-url}") private String insuranceBaseUrl;
 
     @Override
     public BillResponseDTO createBill(CreateBillRequestDTO request) {
@@ -176,12 +191,9 @@ public class BillServiceImpl implements BillService {
                 amountToPay = (long) (bill.getAmount() * (100.0 - discountPercent) / 100.0);
                 System.out.println("Coupon Applied! Discount: " + discountPercent + "%");
 
-                // Update harga asli di Bill supaya di database berubah jadi harga diskon
                 bill.setAmount(amountToPay);
             } else {
-                // Jika requirement minta error kalau kupon salah:
                 throw new RuntimeException("Coupon failed: " + couponResult.getMessage());
-                // Jika requirement boleh lanjut tanpa kupon, hapus throw exception di atas.
             }
         }
 
@@ -203,9 +215,7 @@ public class BillServiceImpl implements BillService {
 
         // Callback
         sendCallbackToService(bill.getServiceName(), bill.getServiceReferenceId());
-        
-        // //Tambah Poin FAKE
-        // fakeAddLoyaltyPoints(bill.getCustomerId(), bill.getAmount());
+
 
         loyaltyExternalService.addLoyaltyPoints(userProfile.getId(), amountToPay);
 
@@ -214,49 +224,51 @@ public class BillServiceImpl implements BillService {
 
 
 
-    // private double fakeValidateCoupon(String couponCode) {
-    //     if (couponCode.equalsIgnoreCase("DISKON10")) {
-    //         System.out.println("[FAKE] Kupon DISKON10 valid, diskon 10%");
-    //         return 10.0;
-    //     }
-    //     return 0.0;
-    // }
 
     private void sendCallbackToService(ServiceName serviceName, String referenceId) {
         String callbackUrl = "";
-
-        try {
-            switch (serviceName) {
-                case FLIGHT:
-                    // Arahkan ke Endpoint di BookingController
-                    // Endpoint ini tugasnya mengubah status Booking menjadi PAID (2)
-                    callbackUrl = "http://localhost:8080/api/bookings/" + referenceId + "/payment-success";
-                    
-                    restTemplate.put(callbackUrl, null);
-                    
-                    System.out.println("[CALLBACK] Sukses mengirim update ke Flight Booking ID: " + referenceId);
-                    break;
-
-                case ACCOMMODATION:
-                    // cek lg nanti
-                    // callbackUrl = "http://localhost:8081/api/accomodation/" + referenceId + "/pay";
-                    // restTemplate.put(callbackUrl, null);
-                    break;
+        String apiKey = "";
                 
-                // case lain
+        try { 
+        System.out.println("DEBUG: Processing service name: " + serviceName.name());
+
+        switch (serviceName) {
+            case FLIGHT:
+                callbackUrl = "http://localhost:8081/api/bookings/" + referenceId + "/payment-success";
+                restTemplate.put(callbackUrl, null);
+                System.out.println("[CALLBACK] Sukses mengirim update ke Flight Booking ID: " + referenceId + " (Internal)");
+                return; 
                 
-                default:
-                    System.out.println("[CALLBACK] No callback defined for service: " + serviceName);
-            }
-        } catch (Exception e) {
-            System.err.println("[CALLBACK] ERROR: Gagal mengirim callback ke " + serviceName + ". " + e.getMessage());
+            case VEHICLE_RENTAL:
+                callbackUrl = vehicleBaseUrl + "/bookings/" + referenceId + "/update-status-paid"; 
+                apiKey = vehicleApiKey; 
+                break;
+
+            case ACCOMMODATION: 
+            case TOURPACKAGE:
+            case INSURANCE:
+                System.out.println("[CALLBACK] SKIPPED: Service " + serviceName);
+                return; 
+                
+            default:
+                System.out.println("[CALLBACK] ERROR: Unknown Service Name encountered: " + serviceName);
+                return; 
         }
+
+        if (!apiKey.isEmpty()) {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("API-KEY", apiKey); 
+            HttpEntity<String> entity = new HttpEntity<>(headers); 
+            
+            restTemplate.exchange(callbackUrl, HttpMethod.PUT, entity, Object.class);
+            System.out.println("[CALLBACK] Sukses mengirim update ke " + serviceName + " ID: " + referenceId);
+        }
+
+    } catch (Exception e) {
+        System.err.println("[CALLBACK] ERROR: Gagal mengirim callback ke " + serviceName + " (" + callbackUrl + "). " + e.getMessage());
+    }
     }
     
-    private void fakeAddLoyaltyPoints(String customerId, long amount) {
-        long points = amount / 1000;
-        System.out.println("[FAKE] Added " + points + " loyalty points to user " + customerId);
-    }
 
 
     @Override

@@ -27,7 +27,7 @@ public class WebSecurityConfig {
     private JwtTokenFilter jwtTokenFilter;
 
     @Autowired
-    private ApiKeyFilter apiKeyFilter; // <--- 1. Inject Filter Baru
+    private ApiKeyFilter apiKeyFilter;
 
     @Value("${CORS_ALLOWED_ORIGINS:*}")
     private String allowedOrigins;

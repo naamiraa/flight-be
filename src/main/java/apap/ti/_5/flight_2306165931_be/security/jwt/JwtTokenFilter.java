@@ -46,12 +46,10 @@ public class JwtTokenFilter extends OncePerRequestFilter {
 
         if (token != null) {
             try {
-                // 1. SIAPKAN REQUEST KE API NABEEL
                 HttpHeaders headers = new HttpHeaders();
                 headers.setBearerAuth(token);
                 HttpEntity<String> entity = new HttpEntity<>(headers);
 
-                // 2. TEMBAK API (Bagian ini tadi hilang di kodemu)
                 ResponseEntity<Map> responseFromExternal = restTemplate.exchange(
                         AUTH_URL,
                         HttpMethod.GET,

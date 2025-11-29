@@ -1,8 +1,15 @@
+server:
+  port: 8081
+
 spring:
     main:
         allow-circular-references: true
     application:
         name: flight-be
+    datasource: 
+        url: jdbc:postgresql://localhost:35002/flight-2306165931 
+        username: travelapap
+        password: 2306165931
     mvc:
         hiddenmethod:
             filter:
@@ -16,14 +23,23 @@ spring:
             # ddl-auto: create-drop
             ddl-auto: update
 external:
-    accommodation-url: "https://acc-be.beel.my.id/api"
-    loyalty-url: "http://localhost:8082/api/loyalty"
+    accommodation-url: ${EXTERNAL_ACCOMMODATION_URL} 
+    loyalty-url: ${EXTERNAL_LOYALTY_URL}
+    vehicle-url: ${EXTERNAL_VEHICLE_URL}
+    tourpackage-url: ${EXTERNAL_TOURPACKAGE_URL}
+    insurance-url: ${EXTERNAL_INSURANCE_URL}
 
 
 
 flight:
   api:
     key: ${FLIGHT_API_KEY}
+  key-out:
+    # vehicle: ${LOYALTY_API_KEY} # Nama LOYALTY_API_KEY diubah jadi FLIGHTBILL_TO_LOYALTY
+    vehicle: ${FLIGHTBILL_TO_VEHICLE}
+    accommodation: ${FLIGHTBILL_TO_ACCOMMODATION}
+    tourpackage: ${FLIGHTBILL_TO_TOURPACKAGE}
+    insurance: ${FLIGHTBILL_TO_INSURANCE}
 
 loyalty:
   api:
