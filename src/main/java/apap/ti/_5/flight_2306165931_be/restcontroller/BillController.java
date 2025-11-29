@@ -1,7 +1,7 @@
 package apap.ti._5.flight_2306165931_be.restcontroller;
 
-import apap.ti._5.flight_2306165931_be.model.ServiceName;
-import apap.ti._5.flight_2306165931_be.model.Status;
+// import apap.ti._5.flight_2306165931_be.model.ServiceName;
+// import apap.ti._5.flight_2306165931_be.model.Status;
 import apap.ti._5.flight_2306165931_be.restdto.request.Bill.CreateBillRequestDTO;
 import apap.ti._5.flight_2306165931_be.restdto.request.Bill.PayBillRequestDTO;
 import apap.ti._5.flight_2306165931_be.restdto.request.Bill.UpdateBillRequestDTO;
@@ -85,8 +85,8 @@ public class BillController {
     @GetMapping
     public ResponseEntity<BaseResponseDTO<?>> getAllBills(
             @RequestParam(required = false) String customerId,
-            @RequestParam(required = false) ServiceName serviceName,
-            @RequestParam(required = false) Status status
+            @RequestParam(required = false) String serviceName,
+            @RequestParam(required = false) Integer status
     ) {
         try {
             List<BillResponseDTO> responseDTOs = billService.getAllBills(customerId, serviceName, status);
@@ -107,7 +107,7 @@ public class BillController {
     @GetMapping("/customer")
     public ResponseEntity<BaseResponseDTO<?>> getCustomerBills(
             @RequestParam("customerId") String customerId,
-            @RequestParam(required = false) Status status,
+            @RequestParam(required = false) Integer status,
             @RequestParam(required = false) String sort
     ) {
         try {
@@ -131,8 +131,8 @@ public class BillController {
 
     @GetMapping("/service/{serviceName}")
     public ResponseEntity<BaseResponseDTO<?>> getServiceBills(
-            @PathVariable ServiceName serviceName,
-            @RequestParam(required = false) Status status,
+            @PathVariable String serviceName,
+            @RequestParam(required = false) Integer status,
             @RequestParam(required = false) String customerId 
     ) {
         try {

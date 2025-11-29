@@ -11,6 +11,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -29,9 +30,9 @@ public class Bill {
     private String customerId; 
 
     @NotNull
-    @Enumerated(EnumType.STRING)
+    // @Enumerated(EnumType.STRING)
     @Column(name = "service_name", nullable = false)
-    private ServiceName serviceName;
+    private String serviceName;
 
     @NotNull
     @Column(name = "service_reference_id", nullable = false)
@@ -45,9 +46,9 @@ public class Bill {
     private Long amount;
 
     @NotNull
-    @Enumerated(EnumType.STRING)
+    // @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
-    private Status status;
+    private Integer status;
 
     // @NotNull
     // @Column(name = "due_date", nullable = false)

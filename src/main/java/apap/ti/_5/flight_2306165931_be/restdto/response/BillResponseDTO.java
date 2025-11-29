@@ -9,8 +9,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import apap.ti._5.flight_2306165931_be.model.Bill;
-import apap.ti._5.flight_2306165931_be.model.ServiceName;
-import apap.ti._5.flight_2306165931_be.model.Status;
+
 
 @Data
 @NoArgsConstructor
@@ -19,25 +18,27 @@ import apap.ti._5.flight_2306165931_be.model.Status;
 public class BillResponseDTO {
     private String billId;
     private String customerId;
-    private ServiceName serviceName;
+    private String serviceName;
     private String serviceReferenceId;
     private String description;
     private Long amount;
-    private Status status;
+    private Integer status;
     private LocalDate dueDate;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime paymentTimestamp;
 
     public static BillResponseDTO fromEntity(Bill bill) {
+        String customerIdString = (bill.getCustomerId() != null) ? bill.getCustomerId().toString() : null;
+
         return BillResponseDTO.builder()
-                .billId(bill.getBillId())
-                .customerId(bill.getCustomerId())
-                .serviceName(bill.getServiceName())
+                .billId(bill.getBillId()) 
+                .customerId(customerIdString)
+                .serviceName(bill.getServiceName()) 
                 .serviceReferenceId(bill.getServiceReferenceId())
                 .description(bill.getDescription())
                 .amount(bill.getAmount())
-                .status(bill.getStatus())
+                .status(bill.getStatus()) 
                 // .dueDate(bill.getDueDate())
                 .createdAt(bill.getCreatedAt())
                 .updatedAt(bill.getUpdatedAt())

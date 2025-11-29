@@ -6,12 +6,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import apap.ti._5.flight_2306165931_be.model.Bill;
-import apap.ti._5.flight_2306165931_be.model.ServiceName;
-import apap.ti._5.flight_2306165931_be.model.Status;
 import apap.ti._5.flight_2306165931_be.repository.BillRepository;
 import apap.ti._5.flight_2306165931_be.restdto.request.Bill.CreateBillRequestDTO;
 import apap.ti._5.flight_2306165931_be.restdto.request.Bill.PayBillRequestDTO;
@@ -36,6 +36,9 @@ public class BillServiceImpl implements BillService {
     
     private final ProfileExternalService profileExternalService; 
 
+    private static final int STATUS_UNPAID = 0;
+    private static final int STATUS_PAID = 1;
+
     @Value("${flight.key-out.vehicle}") private String vehicleApiKey;
     @Value("${external.vehicle-url}") private String vehicleBaseUrl;
 
@@ -47,17 +50,43 @@ public class BillServiceImpl implements BillService {
     @Value("${flight.key-out.insurance}") private String insuranceApiKey; // 🆕 Kunci untuk Insurance
     @Value("${external.insurance-url}") private String insuranceBaseUrl;
 
+    // Tambahkan ini di kelas BillServiceImpl, di atas metode @Value atau constructor.
+    private static final List<String> VALID_SERVICES = List.of(
+        "FLIGHT", 
+        "VEHICLE_RENTAL", 
+        "ACCOMMODATION", 
+        "TOURPACKAGE", 
+        "INSURANCE"
+    );
+
     @Override
     public BillResponseDTO createBill(CreateBillRequestDTO request) {
         Bill bill = new Bill();
-        bill.setCustomerId(request.getCustomerId());
-        bill.setServiceName(request.getServiceName());
+        
+        // customerId: String di DTO ke String di Model (OK)
+        bill.setCustomerId(request.getCustomerId()); 
+
+        String incomingServiceName = request.getServiceName().toUpperCase(); // Konversi ke UPPERCASE
+    
+        if (!VALID_SERVICES.contains(incomingServiceName)) {
+            // Jika serviceName tidak ada dalam daftar yang valid
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, 
+                "Service Name '" + request.getServiceName() + "' is not a recognized service name."
+            );
+        }
+        
+        // serviceName: String ke String (OK)
+        bill.setServiceName(request.getServiceName()); 
         bill.setServiceReferenceId(request.getServiceReferenceId());
+        
         bill.setDescription(request.getDescription());
         bill.setAmount(request.getAmount());
-        // bill.setDueDate(request.getDueDate());
-        bill.setStatus(Status.UNPAID);
+        
+        // Status: Set ke nilai Integer (0 = UNPAID)
+        bill.setStatus(STATUS_UNPAID); 
         bill.setPaymentTimestamp(null);
+        
         Bill savedBill = billRepository.save(bill);
         return BillResponseDTO.fromEntity(savedBill);
     }
@@ -70,7 +99,7 @@ public class BillServiceImpl implements BillService {
     }
 
     @Override
-    public List<BillResponseDTO> getAllBills(String customerId, ServiceName serviceName, Status status) {
+    public List<BillResponseDTO> getAllBills(String customerId, String serviceName, Integer status) {
         
         List<Bill> allBills = billRepository.findAll();
 
@@ -79,11 +108,11 @@ public class BillServiceImpl implements BillService {
                 // Filter by customerId (jika ada)
                 .filter(bill -> customerId == null || customerId.isEmpty() ||
                         (bill.getCustomerId() != null && 
-                         bill.getCustomerId().toLowerCase().contains(customerId.toLowerCase()))) // Pake contains & lowercase
+                         bill.getCustomerId().toString().toLowerCase().contains(customerId.toLowerCase())))
                 
                 // Filter by serviceName (jika ada)
-                .filter(bill -> serviceName == null ||
-                        (bill.getServiceName() != null && bill.getServiceName().equals(serviceName)))
+                .filter(bill -> serviceName == null || serviceName.isEmpty() ||
+                        (bill.getServiceName() != null && bill.getServiceName().equalsIgnoreCase(serviceName)))
                 
                 // Filter by status (jika ada)
                 .filter(bill -> status == null ||
@@ -97,7 +126,7 @@ public class BillServiceImpl implements BillService {
     }
 
     @Override
-    public List<BillResponseDTO> getBillsByCustomer(String customerId, Status status, String sort) {
+    public List<BillResponseDTO> getBillsByCustomer(String customerId, Integer status, String sort) {
         List<Bill> bills = billRepository.findByCustomerId(customerId);
 
         List<Bill> filteredBills = bills.stream()
@@ -137,15 +166,17 @@ public class BillServiceImpl implements BillService {
     }
 
     @Override
-    public List<BillResponseDTO> getBillsByService(ServiceName serviceName, Status status, String customerId) {
+    // UBAH: Tipe input serviceName menjadi String dan status menjadi Integer
+    public List<BillResponseDTO> getBillsByService(String serviceName, Integer status, String customerId) {
+        
+        // PENTING: findByServiceName di Repository sekarang menerima String (OK)
         List<Bill> bills = billRepository.findByServiceName(serviceName);
 
         List<Bill> filteredBills = bills.stream()
-                // Filter by status (jika ada)
-                .filter(bill -> status == null ||
-                        (bill.getStatus() != null && bill.getStatus().equals(status)))
+                // Filter by status: Sekarang Integer ke Integer
+                .filter(bill -> status == null || (bill.getStatus() != null && bill.getStatus().equals(status)))
                 
-                // Filter by customerId (jika ada)
+                // Filter by customerId: String ke String (OK)
                 .filter(bill -> customerId == null || customerId.isEmpty() ||
                         (bill.getCustomerId() != null && 
                          bill.getCustomerId().toLowerCase().contains(customerId.toLowerCase())))
@@ -162,8 +193,9 @@ public class BillServiceImpl implements BillService {
         Bill bill = billRepository.findById(billId)
                 .orElseThrow(() -> new RuntimeException("Bill not found with ID: " + billId));
         
-        if (bill.getStatus() == Status.PAID) {
-            throw new RuntimeException("Bill is already paid.");
+        // UBAH: Status.PAID menjadi nilai Integer
+        if (bill.getStatus() == STATUS_PAID) { 
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bill is already paid.");
         }
 
         ProfileResponseDTO userProfile = profileExternalService.getUserProfile(token);
@@ -209,7 +241,7 @@ public class BillServiceImpl implements BillService {
         profileExternalService.updateUserBalance(token, userProfile.getId(), newBalance, userProfile);
 
         // Update Status Bill
-        bill.setStatus(Status.PAID);
+        bill.setStatus(STATUS_PAID); 
         bill.setPaymentTimestamp(LocalDateTime.now());
         Bill paidBill = billRepository.save(bill);
 
@@ -225,59 +257,71 @@ public class BillServiceImpl implements BillService {
 
 
 
-    private void sendCallbackToService(ServiceName serviceName, String referenceId) {
+    // Mengubah tipe input dari ServiceName menjadi String
+    private void sendCallbackToService(String serviceName, String referenceId) {
         String callbackUrl = "";
         String apiKey = "";
-                
+        
+        String service = serviceName.toUpperCase();
+        
         try { 
-        System.out.println("DEBUG: Processing service name: " + serviceName.name());
+            System.out.println("DEBUG: Processing service name: " + service);
 
-        switch (serviceName) {
-            case FLIGHT:
-                callbackUrl = "http://localhost:8081/api/bookings/" + referenceId + "/payment-success";
-                restTemplate.put(callbackUrl, null);
-                System.out.println("[CALLBACK] Sukses mengirim update ke Flight Booking ID: " + referenceId + " (Internal)");
-                return; 
+            switch (service) { 
+                case "FLIGHT":
+                    callbackUrl = "http://localhost:8081/api/bookings/" + referenceId + "/payment-success";
+                    restTemplate.put(callbackUrl, null);
+                    System.out.println("[CALLBACK] Sukses mengirim update ke Flight Booking ID: " + referenceId + " (Internal)");
+                    return; 
+                    
+                case "VEHICLE_RENTAL": 
+                    callbackUrl = vehicleBaseUrl + "/bookings/" + referenceId + "/update-status-paid"; 
+                    apiKey = vehicleApiKey; 
+                    break;
                 
-            case VEHICLE_RENTAL:
-                callbackUrl = vehicleBaseUrl + "/bookings/" + referenceId + "/update-status-paid"; 
-                apiKey = vehicleApiKey; 
-                break;
+                case "ACCOMMODATION": 
+                    callbackUrl = accommodationBaseUrl + "/accommodation-bookings/" + referenceId + "/payment-status-confirmed";
+                    apiKey = accommodationApiKey;
+                    break;
+                    
+                case "TOURPACKAGE": 
+                    callbackUrl = tourPackageBaseUrl + "/tour-packages/" + referenceId + "/update-payment-status"; 
+                    apiKey = tourPackageApiKey;
+                    break;
 
-            case ACCOMMODATION: 
-            case TOURPACKAGE:
-            case INSURANCE:
-                System.out.println("[CALLBACK] SKIPPED: Service " + serviceName);
-                return; 
-                
-            default:
-                System.out.println("[CALLBACK] ERROR: Unknown Service Name encountered: " + serviceName);
-                return; 
+                case "INSURANCE": 
+                    callbackUrl = insuranceBaseUrl + "/policies/" + referenceId + "/payment-confirmed"; 
+                    apiKey = insuranceApiKey;
+                    break;
+                    
+                default:
+                    System.out.println("[CALLBACK] ERROR: Unknown Service Name encountered: " + serviceName);
+                    return; 
+            }
+
+            if (!apiKey.isEmpty()) {
+                 HttpHeaders headers = new HttpHeaders();
+                 headers.set("API-KEY", apiKey); 
+                 HttpEntity<String> entity = new HttpEntity<>(headers); 
+                 
+                 restTemplate.exchange(callbackUrl, HttpMethod.PUT, entity, Object.class);
+                 System.out.println("[CALLBACK] Sukses mengirim update ke " + serviceName + " ID: " + referenceId);
+             }
+
+        } catch (Exception e) {
+            System.err.println("[CALLBACK] ERROR: Gagal mengirim callback ke " + serviceName + " (" + callbackUrl + "). " + e.getMessage());
         }
-
-        if (!apiKey.isEmpty()) {
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("API-KEY", apiKey); 
-            HttpEntity<String> entity = new HttpEntity<>(headers); 
-            
-            restTemplate.exchange(callbackUrl, HttpMethod.PUT, entity, Object.class);
-            System.out.println("[CALLBACK] Sukses mengirim update ke " + serviceName + " ID: " + referenceId);
-        }
-
-    } catch (Exception e) {
-        System.err.println("[CALLBACK] ERROR: Gagal mengirim callback ke " + serviceName + " (" + callbackUrl + "). " + e.getMessage());
-    }
     }
     
 
 
     @Override
-    public void updateBillAmount(ServiceName serviceName, String serviceReferenceId, Long newAmount) {
+    public void updateBillAmount(String serviceName, String serviceReferenceId, Long newAmount) { 
         Bill bill = billRepository.findByServiceNameAndServiceReferenceId(serviceName, serviceReferenceId)
                 .orElse(null);
 
         if (bill != null) {
-            if (bill.getStatus() == Status.UNPAID) {
+            if (bill.getStatus() == STATUS_UNPAID) { 
                 bill.setAmount(newAmount);
                 billRepository.save(bill);
                 System.out.println("LOG: Bill amount updated for " + serviceName + " ID: " + serviceReferenceId);
@@ -286,7 +330,7 @@ public class BillServiceImpl implements BillService {
             }
         } else {
             System.err.println("LOG: Bill not found for " + serviceName + " ID: " + serviceReferenceId);
-            throw new RuntimeException("Bill not found for the given reference ID"); 
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Bill not found for the given reference ID"); 
         }
     }
 }

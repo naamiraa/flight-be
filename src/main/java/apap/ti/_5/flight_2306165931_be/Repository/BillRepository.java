@@ -2,6 +2,7 @@ package apap.ti._5.flight_2306165931_be.repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -14,11 +15,15 @@ public interface BillRepository extends JpaRepository<Bill, String> {
     List<Bill> findByCustomerId(String customerId);
 
     //Untuk PBI-BE-B4: Get Service Bill
-    List<Bill> findByServiceName(ServiceName serviceName);
+    List<Bill> findByServiceName(String serviceName);
 
     
     List<Bill> findByStatus(Status status);
 
 
     Optional<Bill> findByServiceNameAndServiceReferenceId(ServiceName serviceName, String serviceReferenceId);
+    
+
+    // Perbaikan Error findByServiceNameAndServiceReferenceId: UBAH ServiceName ke String
+    Optional<Bill> findByServiceNameAndServiceReferenceId(String serviceName, String serviceReferenceId);
 }

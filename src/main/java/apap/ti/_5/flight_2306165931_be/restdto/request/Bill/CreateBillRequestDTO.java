@@ -8,8 +8,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 
-import apap.ti._5.flight_2306165931_be.model.ServiceName;
-
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -20,7 +18,7 @@ public class CreateBillRequestDTO {
     private String customerId;
 
     @NotNull(message = "Service Name is required")
-    private ServiceName serviceName; 
+    private String serviceName; 
 
     @NotBlank(message = "Service Reference ID is required")
     private String serviceReferenceId;

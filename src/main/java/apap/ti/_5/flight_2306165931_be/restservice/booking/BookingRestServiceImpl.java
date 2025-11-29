@@ -283,7 +283,7 @@ public class BookingRestServiceImpl implements BookingRestService{
 
             CreateBillRequestDTO billRequest = new CreateBillRequestDTO();
             billRequest.setCustomerId(customerIdForBill); // UUID Masuk Sini
-            billRequest.setServiceName(ServiceName.FLIGHT);
+            billRequest.setServiceName(ServiceName.FLIGHT.name());
             billRequest.setServiceReferenceId(savedBooking.getId());
             billRequest.setDescription("Flight Booking " + flight.getId() + " (" + flight.getOriginAirportCode() + "-" + flight.getDestinationAirportCode() + ")");
             billRequest.setAmount(totalPrice.longValue()); 
@@ -479,17 +479,16 @@ public class BookingRestServiceImpl implements BookingRestService{
 
         //UPDATE BILL AMOUNT 
         try {
-            if (updatedBooking.getStatus() == 1) { // 1 = Unpaid
-                
-                billService.updateBillAmount(
-                    ServiceName.FLIGHT,     
-                    updatedBooking.getId(),   
-                    newTotalPrice.longValue() 
-                );
-            }
-        } catch (Exception e) {
-            System.err.println("Failed to update Bill amount: " + e.getMessage());
+        if (updatedBooking.getStatus() == 1) { // 1 = Unpaid
+            billService.updateBillAmount(
+                ServiceName.FLIGHT.name(), // MENGUBAH ENUM MENJADI STRING
+                updatedBooking.getId(),
+                newTotalPrice.longValue() 
+            );
         }
+    } catch (Exception e) {
+        System.err.println("Failed to update Bill amount: " + e.getMessage());
+    }
 
         return mapToBookingResponse(updatedBooking);
     }
