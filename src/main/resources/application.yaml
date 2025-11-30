@@ -1,5 +1,4 @@
-server:
-  port: 8081
+
 
 spring:
     main:
@@ -20,8 +19,8 @@ spring:
 
     jpa:
         hibernate:
-            # ddl-auto: create-drop
-            ddl-auto: update
+            ddl-auto: create-drop
+            # ddl-auto: update
 external:
     accommodation-url: ${EXTERNAL_ACCOMMODATION_URL} 
     loyalty-url: ${EXTERNAL_LOYALTY_URL}
@@ -32,6 +31,7 @@ external:
 
 
 flight:
+  url: ${FLIGHT_URL}
   api:
     key: ${FLIGHT_API_KEY}
   key-out:

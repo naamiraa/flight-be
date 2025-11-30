@@ -39,6 +39,7 @@ public class BillServiceImpl implements BillService {
     private static final int STATUS_UNPAID = 0;
     private static final int STATUS_PAID = 1;
 
+    @Value("${flight.url}") private String flightBaseUrl;
     @Value("${flight.key-out.vehicle}") private String vehicleApiKey;
     @Value("${external.vehicle-url}") private String vehicleBaseUrl;
 
@@ -269,7 +270,7 @@ public class BillServiceImpl implements BillService {
 
             switch (service) { 
                 case "FLIGHT":
-                    callbackUrl = "http://localhost:8081/api/bookings/" + referenceId + "/payment-success";
+                    callbackUrl = flightBaseUrl + referenceId + "/payment-success";
                     restTemplate.put(callbackUrl, null);
                     System.out.println("[CALLBACK] Sukses mengirim update ke Flight Booking ID: " + referenceId + " (Internal)");
                     return; 
@@ -280,12 +281,12 @@ public class BillServiceImpl implements BillService {
                     break;
                 
                 case "ACCOMMODATION": 
-                    callbackUrl = accommodationBaseUrl + "/accommodation-bookings/" + referenceId + "/payment-status-confirmed";
+                    callbackUrl = accommodationBaseUrl + "/api/bookings/status/pay";
                     apiKey = accommodationApiKey;
                     break;
                     
                 case "TOURPACKAGE": 
-                    callbackUrl = tourPackageBaseUrl + "/tour-packages/" + referenceId + "/update-payment-status"; 
+                    callbackUrl = tourPackageBaseUrl + "/api/package/payment/update"; 
                     apiKey = tourPackageApiKey;
                     break;
 
