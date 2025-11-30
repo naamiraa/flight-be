@@ -46,6 +46,8 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testImplementation 'org.mockito:mockito-inline:5.2.0'
+	testImplementation 'org.springframework.security:spring-security-test'
+
 
 	// JWT Library
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
