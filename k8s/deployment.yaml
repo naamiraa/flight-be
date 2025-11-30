@@ -46,3 +46,45 @@ spec:
                 secretKeyRef:
                   name: flight-secret        
                   key: CORS_ALLOWED_ORIGINS
+
+            # Flight API Key (ConfigMap)
+            - name: FLIGHT_API_KEY
+              valueFrom:
+                configMapKeyRef:
+                  name: flight-config
+                  key: FLIGHT_API_KEY
+
+            # External URLs (ConfigMap)
+            - name: EXTERNAL_LOYALTY_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: flight-config
+                  key: EXTERNAL_LOYALTY_URL
+
+            - name: EXTERNAL_VEHICLE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: flight-config
+                  key: EXTERNAL_VEHICLE_URL
+
+            - name: EXTERNAL_ACCOMMODATION_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: flight-config
+                  key: EXTERNAL_ACCOMMODATION_URL
+
+
+            - name: EXTERNAL_INSURANCE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: flight-config
+                  key: EXTERNAL_INSURANCE_URL
+
+
+            - name: EXTERNAL_TOURPACKAGE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: flight-config
+                  key: EXTERNAL_TOURPACKAGE_URL
+
+            
