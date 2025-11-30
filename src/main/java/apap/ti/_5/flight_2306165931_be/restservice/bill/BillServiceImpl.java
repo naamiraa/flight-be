@@ -21,6 +21,7 @@ import apap.ti._5.flight_2306165931_be.restdto.external.loyalty.UseCouponRespons
 import apap.ti._5.flight_2306165931_be.restservice.external.LoyaltyExternalService;
 import apap.ti._5.flight_2306165931_be.restservice.external.ProfileExternalService;
 import jakarta.transaction.Transactional;
+import org.springframework.http.MediaType;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -328,9 +329,15 @@ public class BillServiceImpl implements BillService {
             if (!apiKey.isEmpty()) {
                  HttpHeaders headers = new HttpHeaders();
                  headers.set("API-KEY", apiKey); 
-                 HttpEntity<String> entity = new HttpEntity<>(headers); 
                  
-                 restTemplate.exchange(callbackUrl, HttpMethod.PUT, entity, Object.class);
+                 if (requestBody != null) {
+                     headers.setContentType(MediaType.APPLICATION_JSON);
+                 }
+                 
+                 HttpEntity<Object> entity = new HttpEntity<>(requestBody, headers); 
+                 
+                 restTemplate.exchange(callbackUrl, httpMethod, entity, Object.class);
+                 
                  System.out.println("[CALLBACK] Sukses mengirim update ke " + serviceName + " ID: " + referenceId);
              }
 
