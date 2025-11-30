@@ -343,7 +343,15 @@ public class FlightRestServiceImpl implements FlightRestService {
 
     @Override
     public List<FlightReminderResponseDTO> getFlightReminders(Integer interval, String userRole, String userId) {
-        int hours = (interval == null || interval < 0) ? 3 : interval;
+        int hours;
+    
+        if (interval == null || interval <= 0) {
+            hours = 3; // Default
+        } else if (interval == 999) {
+            hours = 2 * 365 * 24; // Contoh: Set ke 2 tahun (sebagai "semua yang akan datang")
+        } else {
+            hours = interval;
+        }
 
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime endTime = now.plusHours(hours);
