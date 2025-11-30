@@ -13,14 +13,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class SeatServiceImplTest {
+class SeatRestServiceImplTest {
 
     @Mock
     private SeatRepository seatRepository;
@@ -28,95 +29,245 @@ class SeatServiceImplTest {
     @InjectMocks
     private SeatRestServiceImpl seatService;
 
-    private ClassFlight mockClassFlight;
-    private Seat seat1_Available;
-    private Seat seat2_Booked;
-    private final Integer CLASS_FLIGHT_ID = 1;
+    private ClassFlight classFlight;
+    private Seat availableSeat1;
+    private Seat availableSeat2;
+    private Seat bookedSeat;
 
     @BeforeEach
     void setUp() {
-        mockClassFlight = new ClassFlight();
-        mockClassFlight.setId(CLASS_FLIGHT_ID);
+        classFlight = ClassFlight.builder()
+                .id(1)
+                .classType("ECONOMY")
+                .build();
 
-        seat1_Available = new Seat();
-        seat1_Available.setId(101);
-        seat1_Available.setSeatCode("1A");
-        seat1_Available.setIsBooked(false);
-        seat1_Available.setClassFlight(mockClassFlight);
+        availableSeat1 = Seat.builder()
+                .id(1)
+                .seatCode("EC-001")
+                .isBooked(false)
+                .classFlight(classFlight)
+                .build();
 
-        seat2_Booked = new Seat();
-        seat2_Booked.setId(102);
-        seat2_Booked.setSeatCode("1B");
-        seat2_Booked.setIsBooked(true);
-        seat2_Booked.setClassFlight(mockClassFlight);
+        availableSeat2 = Seat.builder()
+                .id(2)
+                .seatCode("EC-002")
+                .isBooked(false)
+                .classFlight(classFlight)
+                .build();
+
+        bookedSeat = Seat.builder()
+                .id(3)
+                .seatCode("EC-003")
+                .isBooked(true)
+                .classFlight(classFlight)
+                .build();
     }
 
-    
     @Test
-    void testGetAvailableSeatsByClassFlightId_ShouldReturnOnlyAvailableSeats() {
-      
-        List<Seat> availableSeats = List.of(seat1_Available);
-        when(seatRepository.findByClassFlight_IdAndIsBookedFalse(CLASS_FLIGHT_ID))
-                .thenReturn(availableSeats);
+    void testGetAvailableSeatsByClassFlightId_ReturnsOnlyAvailableSeats() {
+        // Arrange
+        when(seatRepository.findByClassFlight_IdAndIsBookedFalse(1))
+                .thenReturn(Arrays.asList(availableSeat1, availableSeat2));
 
-        List<SeatResponse> result = seatService.getAvailableSeatsByClassFlightId(CLASS_FLIGHT_ID);
+        // Act
+        List<SeatResponse> result = seatService.getAvailableSeatsByClassFlightId(1);
 
-        assertNotNull(result);
-        assertEquals(1, result.size());
-        
-        assertEquals(101, result.get(0).getId());
-        assertEquals("1A", result.get(0).getSeatCode());
-        assertFalse(result.get(0).getIsBooked());
-        assertEquals(CLASS_FLIGHT_ID, result.get(0).getClassFlightId());
-
-        verify(seatRepository, times(1)).findByClassFlight_IdAndIsBookedFalse(CLASS_FLIGHT_ID);
-        verify(seatRepository, never()).findByClassFlight_Id(anyInt()); 
-    }
-
-    
-    @Test
-    void testGetAvailableSeatsByClassFlightId_NoSeats_ShouldReturnEmptyList() {
-        when(seatRepository.findByClassFlight_IdAndIsBookedFalse(CLASS_FLIGHT_ID))
-                .thenReturn(Collections.emptyList());
-
-        List<SeatResponse> result = seatService.getAvailableSeatsByClassFlightId(CLASS_FLIGHT_ID);
-
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
-        verify(seatRepository, times(1)).findByClassFlight_IdAndIsBookedFalse(CLASS_FLIGHT_ID);
-    }
-
-    
-    @Test
-    void testGetAllSeatsByClassFlightId_ShouldReturnAllSeats() {
-        List<Seat> allSeats = List.of(seat1_Available, seat2_Booked);
-        when(seatRepository.findByClassFlight_Id(CLASS_FLIGHT_ID)).thenReturn(allSeats);
-
-        List<SeatResponse> result = seatService.getAllSeatsByClassFlightId(CLASS_FLIGHT_ID);
-
+        // Assert
         assertNotNull(result);
         assertEquals(2, result.size());
+        
+        SeatResponse firstSeat = result.get(0);
+        assertEquals(1, firstSeat.getId());
+        assertEquals("EC-001", firstSeat.getSeatCode());
+        assertFalse(firstSeat.getIsBooked());
+        assertEquals(1, firstSeat.getClassFlightId());
 
-        assertEquals("1A", result.get(0).getSeatCode());
-        assertFalse(result.get(0).getIsBooked());
+        SeatResponse secondSeat = result.get(1);
+        assertEquals(2, secondSeat.getId());
+        assertEquals("EC-002", secondSeat.getSeatCode());
+        assertFalse(secondSeat.getIsBooked());
 
-        assertEquals("1B", result.get(1).getSeatCode());
-        assertTrue(result.get(1).getIsBooked());
-
-        verify(seatRepository, times(1)).findByClassFlight_Id(CLASS_FLIGHT_ID);
-        verify(seatRepository, never()).findByClassFlight_IdAndIsBookedFalse(anyInt()); // Pastikan method lain tidak dipanggil
+        verify(seatRepository, times(1)).findByClassFlight_IdAndIsBookedFalse(1);
     }
 
-    
     @Test
-    void testGetAllSeatsByClassFlightId_NoSeats_ShouldReturnEmptyList() {
-        when(seatRepository.findByClassFlight_Id(CLASS_FLIGHT_ID))
-                .thenReturn(Collections.emptyList());
+    void testGetAvailableSeatsByClassFlightId_NoAvailableSeats_ReturnsEmptyList() {
+        // Arrange
+        when(seatRepository.findByClassFlight_IdAndIsBookedFalse(1))
+                .thenReturn(new ArrayList<>());
 
-        List<SeatResponse> result = seatService.getAllSeatsByClassFlightId(CLASS_FLIGHT_ID);
+        // Act
+        List<SeatResponse> result = seatService.getAvailableSeatsByClassFlightId(1);
 
+        // Assert
         assertNotNull(result);
         assertTrue(result.isEmpty());
-        verify(seatRepository, times(1)).findByClassFlight_Id(CLASS_FLIGHT_ID);
+        verify(seatRepository, times(1)).findByClassFlight_IdAndIsBookedFalse(1);
+    }
+
+    @Test
+    void testGetAvailableSeatsByClassFlightId_SingleAvailableSeat_ReturnsOne() {
+        // Arrange
+        when(seatRepository.findByClassFlight_IdAndIsBookedFalse(1))
+                .thenReturn(Arrays.asList(availableSeat1));
+
+        // Act
+        List<SeatResponse> result = seatService.getAvailableSeatsByClassFlightId(1);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertEquals("EC-001", result.get(0).getSeatCode());
+    }
+
+    @Test
+    void testGetAllSeatsByClassFlightId_ReturnsAllSeats() {
+        // Arrange
+        when(seatRepository.findByClassFlight_Id(1))
+                .thenReturn(Arrays.asList(availableSeat1, availableSeat2, bookedSeat));
+
+        // Act
+        List<SeatResponse> result = seatService.getAllSeatsByClassFlightId(1);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(3, result.size());
+        
+        // Verify mix of available and booked seats
+        long bookedCount = result.stream().filter(SeatResponse::getIsBooked).count();
+        long availableCount = result.stream().filter(s -> !s.getIsBooked()).count();
+        
+        assertEquals(1, bookedCount);
+        assertEquals(2, availableCount);
+
+        verify(seatRepository, times(1)).findByClassFlight_Id(1);
+    }
+
+    @Test
+    void testGetAllSeatsByClassFlightId_NoSeats_ReturnsEmptyList() {
+        // Arrange
+        when(seatRepository.findByClassFlight_Id(1))
+                .thenReturn(new ArrayList<>());
+
+        // Act
+        List<SeatResponse> result = seatService.getAllSeatsByClassFlightId(1);
+
+        // Assert
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void testGetAllSeatsByClassFlightId_AllSeatsBooked_ReturnsAllBooked() {
+        // Arrange
+        Seat bookedSeat1 = Seat.builder()
+                .id(1)
+                .seatCode("EC-001")
+                .isBooked(true)
+                .classFlight(classFlight)
+                .build();
+
+        Seat bookedSeat2 = Seat.builder()
+                .id(2)
+                .seatCode("EC-002")
+                .isBooked(true)
+                .classFlight(classFlight)
+                .build();
+
+        when(seatRepository.findByClassFlight_Id(1))
+                .thenReturn(Arrays.asList(bookedSeat1, bookedSeat2));
+
+        // Act
+        List<SeatResponse> result = seatService.getAllSeatsByClassFlightId(1);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertTrue(result.stream().allMatch(SeatResponse::getIsBooked));
+    }
+
+    @Test
+    void testGetAllSeatsByClassFlightId_AllSeatsAvailable_ReturnsAllAvailable() {
+        // Arrange
+        when(seatRepository.findByClassFlight_Id(1))
+                .thenReturn(Arrays.asList(availableSeat1, availableSeat2));
+
+        // Act
+        List<SeatResponse> result = seatService.getAllSeatsByClassFlightId(1);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertTrue(result.stream().noneMatch(SeatResponse::getIsBooked));
+    }
+
+    @Test
+    void testGetAvailableSeatsByClassFlightId_DifferentClassFlightIds() {
+        // Arrange
+        ClassFlight businessClass = ClassFlight.builder().id(2).build();
+        Seat businessSeat = Seat.builder()
+                .id(10)
+                .seatCode("BU-001")
+                .isBooked(false)
+                .classFlight(businessClass)
+                .build();
+
+        when(seatRepository.findByClassFlight_IdAndIsBookedFalse(2))
+                .thenReturn(Arrays.asList(businessSeat));
+
+        // Act
+        List<SeatResponse> result = seatService.getAvailableSeatsByClassFlightId(2);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertEquals(2, result.get(0).getClassFlightId());
+        assertEquals("BU-001", result.get(0).getSeatCode());
+    }
+
+    @Test
+    void testMapToSeatResponseDTO_MapsAllFieldsCorrectly() {
+        // Arrange
+        when(seatRepository.findByClassFlight_Id(1))
+                .thenReturn(Arrays.asList(availableSeat1));
+
+        // Act
+        List<SeatResponse> result = seatService.getAllSeatsByClassFlightId(1);
+
+        // Assert
+        SeatResponse response = result.get(0);
+        assertNotNull(response.getId());
+        assertNotNull(response.getSeatCode());
+        assertNotNull(response.getIsBooked());
+        assertNotNull(response.getClassFlightId());
+        
+        assertEquals(availableSeat1.getId(), response.getId());
+        assertEquals(availableSeat1.getSeatCode(), response.getSeatCode());
+        assertEquals(availableSeat1.getIsBooked(), response.getIsBooked());
+        assertEquals(availableSeat1.getClassFlight().getId(), response.getClassFlightId());
+    }
+
+    @Test
+    void testGetAvailableSeatsByClassFlightId_LargeNumberOfSeats() {
+        // Arrange
+        List<Seat> manySeats = new ArrayList<>();
+        for (int i = 1; i <= 100; i++) {
+            manySeats.add(Seat.builder()
+                    .id(i)
+                    .seatCode("EC-" + String.format("%03d", i))
+                    .isBooked(false)
+                    .classFlight(classFlight)
+                    .build());
+        }
+
+        when(seatRepository.findByClassFlight_IdAndIsBookedFalse(1))
+                .thenReturn(manySeats);
+
+        // Act
+        List<SeatResponse> result = seatService.getAvailableSeatsByClassFlightId(1);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(100, result.size());
     }
 }

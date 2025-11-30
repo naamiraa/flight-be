@@ -1,150 +1,221 @@
 package apap.ti._5.flight_2306165931_be.restcontroller;
 
 import apap.ti._5.flight_2306165931_be.restdto.request.Passenger.PassengerCreateRequest;
+import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.PassengerResponseDTO;
 import apap.ti._5.flight_2306165931_be.restservice.passenger.PassengerRestService;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc 
+@ExtendWith(MockitoExtension.class)
 class PassengerControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Mock
+    private PassengerRestService passengerService;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    @Mock
+    private BindingResult bindingResult;
 
-    @MockBean
-    private PassengerRestService passengerService; 
+    @InjectMocks
+    private PassengerController passengerController;
 
-    private PassengerResponseDTO mockResponse;
-    private PassengerCreateRequest validCreateRequest;
+    private PassengerCreateRequest createRequest;
+    private PassengerResponseDTO passengerResponse;
+    private List<PassengerResponseDTO> passengerList;
 
     @BeforeEach
     void setUp() {
-        mockResponse = new PassengerResponseDTO();
-        mockResponse.setId("P1");
-        mockResponse.setFullName("John Doe");
-        mockResponse.setGender("Male");
+        createRequest = new PassengerCreateRequest();
+        createRequest.setFullName("John Doe");
+        createRequest.setBirthDate(LocalDate.of(1990, 1, 1));
+        createRequest.setGender(1);
+        createRequest.setIdPassport("A1234567");
 
-        validCreateRequest = new PassengerCreateRequest();
-        validCreateRequest.setFullName("John Doe");
-        validCreateRequest.setBirthDate(LocalDate.now().minusYears(25)); 
-        validCreateRequest.setGender(1); 
-        validCreateRequest.setIdPassport("A12345678");
+        passengerResponse = PassengerResponseDTO.builder()
+                .id("passenger-1")
+                .fullName("John Doe")
+                .birthDate(LocalDate.of(1990, 1, 1))
+                .gender("Male")
+                .idPassport("A1234567")
+                .seatCode("1A")
+                .build();
+
+        passengerList = Arrays.asList(passengerResponse);
     }
 
-    // --- Tes POST /create ---
-
     @Test
-    void testCreatePassenger_Success() throws Exception {
-        when(passengerService.createPassenger(any(PassengerCreateRequest.class))).thenReturn(mockResponse);
-
-        mockMvc.perform(post("/api/passengers/create")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validCreateRequest)))
-                .andExpect(status().isCreated()) 
-                .andExpect(jsonPath("$.status").value(201))
-                .andExpect(jsonPath("$.message").value("Passenger created"))
-                .andExpect(jsonPath("$.data.id").value("P1"));
-        
-        verify(passengerService, times(1)).createPassenger(any(PassengerCreateRequest.class));
-    }
-
-    
-    @Test
-    void testCreatePassenger_ValidationFailure() throws Exception {
-        PassengerCreateRequest badRequest = new PassengerCreateRequest(); 
-
-        mockMvc.perform(post("/api/passengers/create")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(badRequest)))
-                .andExpect(status().isBadRequest()) 
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message", not(emptyOrNullString())))
-                .andExpect(jsonPath("$.message", containsString("; "))); 
-  
-        verify(passengerService, never()).createPassenger(any());
-    }
-
-
-    @Test
-    void testCreatePassenger_ServiceFailure() throws Exception {
-
+    void testCreatePassenger_ValidRequest_ReturnsCreated() {
+        // Arrange
+        when(bindingResult.hasFieldErrors()).thenReturn(false);
         when(passengerService.createPassenger(any(PassengerCreateRequest.class)))
-                .thenThrow(new RuntimeException("Database constraint violation"));
+                .thenReturn(passengerResponse);
 
-        mockMvc.perform(post("/api/passengers/create")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validCreateRequest))) 
-                .andExpect(status().isBadRequest()) 
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Database constraint violation"));
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                passengerController.createPassenger(createRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.CREATED.value(), response.getBody().getStatus());
+        assertEquals("Passenger created", response.getBody().getMessage());
         
         verify(passengerService, times(1)).createPassenger(any(PassengerCreateRequest.class));
     }
 
-    // --- Tes GET /all ---
-
-
     @Test
-    void testGetAllPassengers_Success_DataFound() throws Exception {
-        when(passengerService.getAllPassengers("test")).thenReturn(List.of(mockResponse));
+    void testCreatePassenger_ValidationError_ReturnsBadRequest() {
+        // Arrange
+        FieldError error1 = new FieldError("passenger", "name", "Name is required");
+        FieldError error2 = new FieldError("passenger", "dateOfBirth", "Date of birth is required");
         
-        mockMvc.perform(get("/api/passengers/all")
-                .param("search", "test")) 
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.message").value("Success"))
-                .andExpect(jsonPath("$.data", hasSize(1)))
-                .andExpect(jsonPath("$.data[0].id").value("P1"));
+        when(bindingResult.hasFieldErrors()).thenReturn(true);
+        when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(error1, error2));
 
-        verify(passengerService, times(1)).getAllPassengers("test");
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                passengerController.createPassenger(createRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getBody().getStatus());
+        assertTrue(response.getBody().getMessage().contains("Name is required"));
+        assertTrue(response.getBody().getMessage().contains("Date of birth is required"));
+        assertNull(response.getBody().getData());
+        
+        verify(passengerService, never()).createPassenger(any(PassengerCreateRequest.class));
     }
 
+    @Test
+    void testCreatePassenger_SingleValidationError_ReturnsBadRequest() {
+        // Arrange
+        FieldError error = new FieldError("passenger", "name", "Name is required");
+        
+        when(bindingResult.hasFieldErrors()).thenReturn(true);
+        when(bindingResult.getFieldErrors()).thenReturn(Collections.singletonList(error));
+
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                passengerController.createPassenger(createRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("Name is required", response.getBody().getMessage());
+        
+        verify(passengerService, never()).createPassenger(any(PassengerCreateRequest.class));
+    }
 
     @Test
-    void testGetAllPassengers_Success_NoDataFound() throws Exception {
-        when(passengerService.getAllPassengers(null)).thenReturn(Collections.emptyList());
-        
-        mockMvc.perform(get("/api/passengers/all")) 
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.message").value("No passengers found"))
-                .andExpect(jsonPath("$.data", hasSize(0)));
+    void testCreatePassenger_ServiceThrowsException_ReturnsBadRequest() {
+        // Arrange
+        when(bindingResult.hasFieldErrors()).thenReturn(false);
+        when(passengerService.createPassenger(any(PassengerCreateRequest.class)))
+                .thenThrow(new RuntimeException("Duplicate passport number"));
 
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                passengerController.createPassenger(createRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getBody().getStatus());
+        assertEquals("Duplicate passport number", response.getBody().getMessage());
+        assertNull(response.getBody().getData());
+        
+        verify(passengerService, times(1)).createPassenger(any(PassengerCreateRequest.class));
+    }
+
+    @Test
+    void testGetAllPassengers_WithData_ReturnsSuccess() {
+        // Arrange
+        when(passengerService.getAllPassengers(null)).thenReturn(passengerList);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<PassengerResponseDTO>>> response = 
+                passengerController.getAllPassengers(null);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.OK.value(), response.getBody().getStatus());
+        assertEquals("Success", response.getBody().getMessage());
+        assertEquals(1, response.getBody().getData().size());
+        assertEquals("John Doe", response.getBody().getData().get(0).getFullName());
+        
         verify(passengerService, times(1)).getAllPassengers(null);
     }
-    
 
     @Test
-    void testGetAllPassengers_ServiceFailure() throws Exception {
-        when(passengerService.getAllPassengers(null)).thenThrow(new RuntimeException("Server connection failed"));
+    void testGetAllPassengers_WithSearchParam_ReturnsFiltered() {
+        // Arrange
+        when(passengerService.getAllPassengers("John")).thenReturn(passengerList);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<PassengerResponseDTO>>> response = 
+                passengerController.getAllPassengers("John");
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("Success", response.getBody().getMessage());
+        assertEquals(1, response.getBody().getData().size());
         
-        mockMvc.perform(get("/api/passengers/all"))
-                .andExpect(status().isInternalServerError()) 
-                .andExpect(jsonPath("$.status").value(500))
-                .andExpect(jsonPath("$.message").value("Server connection failed"));
+        verify(passengerService, times(1)).getAllPassengers("John");
+    }
+
+    @Test
+    void testGetAllPassengers_EmptyList_ReturnsNoPassengersFound() {
+        // Arrange
+        when(passengerService.getAllPassengers(null)).thenReturn(Collections.emptyList());
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<PassengerResponseDTO>>> response = 
+                passengerController.getAllPassengers(null);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("No passengers found", response.getBody().getMessage());
+        assertTrue(response.getBody().getData().isEmpty());
+        
+        verify(passengerService, times(1)).getAllPassengers(null);
+    }
+
+    @Test
+    void testGetAllPassengers_ServiceThrowsException_ReturnsInternalServerError() {
+        // Arrange
+        when(passengerService.getAllPassengers(null))
+                .thenThrow(new RuntimeException("Database error"));
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<PassengerResponseDTO>>> response = 
+                passengerController.getAllPassengers(null);
+
+        // Assert
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getBody().getStatus());
+        assertEquals("Database error", response.getBody().getMessage());
+        assertNull(response.getBody().getData());
         
         verify(passengerService, times(1)).getAllPassengers(null);
     }

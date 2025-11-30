@@ -20,10 +20,13 @@ import apap.ti._5.flight_2306165931_be.restdto.external.ProfileResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.external.loyalty.UseCouponResponseDTO;
 import apap.ti._5.flight_2306165931_be.restservice.external.LoyaltyExternalService;
 import apap.ti._5.flight_2306165931_be.restservice.external.ProfileExternalService;
+import jakarta.transaction.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -190,11 +193,15 @@ public class BillServiceImpl implements BillService {
     }
 
     @Override
+    @Transactional
     public BillResponseDTO payBill(String billId, PayBillRequestDTO request, String token) {
         Bill bill = billRepository.findById(billId)
                 .orElseThrow(() -> new RuntimeException("Bill not found with ID: " + billId));
         
         // UBAH: Status.PAID menjadi nilai Integer
+        if (bill.getStatus() != 0) { 
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bill is not in unpaid status.");
+        }
         if (bill.getStatus() == STATUS_PAID) { 
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bill is already paid.");
         }
@@ -242,6 +249,7 @@ public class BillServiceImpl implements BillService {
         profileExternalService.updateUserBalance(token, userProfile.getId(), newBalance, userProfile);
 
         // Update Status Bill
+        bill.setAmount(amountToPay);
         bill.setStatus(STATUS_PAID); 
         bill.setPaymentTimestamp(LocalDateTime.now());
         Bill paidBill = billRepository.save(bill);
@@ -261,6 +269,9 @@ public class BillServiceImpl implements BillService {
     private void sendCallbackToService(String serviceName, String referenceId) {
         String callbackUrl = "";
         String apiKey = "";
+
+        Object requestBody = null;
+        HttpMethod httpMethod = HttpMethod.PUT;
         
         String service = serviceName.toUpperCase();
         
@@ -282,11 +293,26 @@ public class BillServiceImpl implements BillService {
                 case "ACCOMMODATION": 
                     callbackUrl = accommodationBaseUrl + "/api/bookings/status/pay";
                     apiKey = accommodationApiKey;
+                    
+                    httpMethod = HttpMethod.POST; 
+                    
+                    Map<String, String> bodyMap = new HashMap<>();
+                    bodyMap.put("bookingID", referenceId);
+                    requestBody = bodyMap;
                     break;
                     
                 case "TOURPACKAGE": 
                     callbackUrl = tourPackageBaseUrl + "/api/package/payment/update"; 
                     apiKey = tourPackageApiKey;
+                    
+                    // Method POST
+                    httpMethod = HttpMethod.POST;
+                    
+                    // Tour butuh packageId (String) dan status (Integer 1)
+                    Map<String, Object> tourBody = new HashMap<>();
+                    tourBody.put("packageId", referenceId);
+                    tourBody.put("status", 1); // 1 = PAID
+                    requestBody = tourBody;
                     break;
 
                 case "INSURANCE": 

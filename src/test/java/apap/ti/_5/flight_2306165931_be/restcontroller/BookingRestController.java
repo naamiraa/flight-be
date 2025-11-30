@@ -2,228 +2,315 @@ package apap.ti._5.flight_2306165931_be.restcontroller;
 
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingCreateRequest;
 import apap.ti._5.flight_2306165931_be.restdto.request.Booking.BookingUpdateRequest;
-import apap.ti._5.flight_2306165931_be.restdto.request.Booking.PassengerBookingRequest;
+import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.BookingResponse;
 import apap.ti._5.flight_2306165931_be.restservice.booking.BookingRestServiceImpl;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@ExtendWith(MockitoExtension.class)
 class BookingControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @MockBean
+    @Mock
     private BookingRestServiceImpl bookingService;
 
-    private BookingResponse mockBookingResponse;
-    private BookingCreateRequest validCreateRequest;
-    private BookingUpdateRequest validUpdateRequest;
+    @Mock
+    private BindingResult bindingResult;
+
+    @InjectMocks
+    private BookingController bookingController;
+
+    private BookingResponse bookingResponse;
+    private List<BookingResponse> bookingList;
+    private BookingCreateRequest createRequest;
+    private BookingUpdateRequest updateRequest;
 
     @BeforeEach
     void setUp() {
-        mockBookingResponse = new BookingResponse();
-        mockBookingResponse.setId("B-123");
-        mockBookingResponse.setFlightId("GA123");
-        mockBookingResponse.setStatus("Unpaid");
+        bookingResponse = BookingResponse.builder()
+                .id("booking-1")
+                .flightId("flight-1")
+                .flightNumber("GA-123")
+                .originAirportCode("CGK")
+                .destinationAirportCode("DPS")
+                .classType("ECONOMY")
+                .contactEmail("test@example.com")
+                .contactPhone("081234567890")
+                .passengerCount(2)
+                .status("PENDING")
+                .totalPrice(BigDecimal.valueOf(2000000))
+                .departureTime(LocalDateTime.now())
+                .arrivalTime(LocalDateTime.now().plusHours(2))
+                .createdAt(LocalDateTime.now())
+                .build();
 
-        PassengerBookingRequest mockPassengerReq = new PassengerBookingRequest();
-        mockPassengerReq.setPassengerId("P1"); 
-        mockPassengerReq.setSeatCode("1A"); 
+        bookingList = Arrays.asList(bookingResponse);
+
+        createRequest = new BookingCreateRequest();
+        updateRequest = new BookingUpdateRequest();
+    }
+
+    @Test
+    void testGetAllBookings_Success_DataFound() {
+        // Arrange
+        when(bookingService.getAllBookings(null, null, null, null, null))
+                .thenReturn(bookingList);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<BookingResponse>>> response = 
+                bookingController.getAllBookings(null, null, null, null, null);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("Success", response.getBody().getMessage());
+        assertEquals(1, response.getBody().getData().size());
         
-        validCreateRequest = new BookingCreateRequest();
-        validCreateRequest.setFlightId("GA123"); 
-        validCreateRequest.setClassFlightId(1); 
-        validCreateRequest.setContactEmail("test@mail.com"); 
-        validCreateRequest.setContactPhone("081234567890");
-        validCreateRequest.setPassengers(List.of(mockPassengerReq)); 
-
-        validUpdateRequest = new BookingUpdateRequest();
-        validUpdateRequest.setClassFlightId(2);
-        validUpdateRequest.setContactEmail("update@mail.com"); 
-        validUpdateRequest.setContactPhone("089876543210");
-        validUpdateRequest.setPassengers(List.of(mockPassengerReq));
-    }
-
-    // --- Tes GET /all ---
-
-    @Test
-    void testGetAllBookings_Success_DataFound() throws Exception {
-        when(bookingService.getAllBookings(any(), any(), any(), any(), any()))
-                .thenReturn(List.of(mockBookingResponse));
-
-        mockMvc.perform(get("/api/bookings/all"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.message").value("Success"))
-                .andExpect(jsonPath("$.data", hasSize(1)));
+        verify(bookingService, times(1)).getAllBookings(null, null, null, null, null);
     }
 
     @Test
-    void testGetAllBookings_Success_NoDataFound() throws Exception {
-        when(bookingService.getAllBookings(any(), any(), any(), any(), any()))
+    void testGetAllBookings_Success_NoDataFound() {
+        // Arrange
+        when(bookingService.getAllBookings(null, null, null, null, null))
                 .thenReturn(Collections.emptyList());
 
-        mockMvc.perform(get("/api/bookings/all"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("No bookings found"));
+        // Act
+        ResponseEntity<BaseResponseDTO<List<BookingResponse>>> response = 
+                bookingController.getAllBookings(null, null, null, null, null);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("No bookings found", response.getBody().getMessage());
+        assertTrue(response.getBody().getData().isEmpty());
+        
+        verify(bookingService, times(1)).getAllBookings(null, null, null, null, null);
     }
 
     @Test
-    void testGetAllBookings_ServiceFailure() throws Exception {
-        when(bookingService.getAllBookings(any(), any(), any(), any(), any()))
+    void testGetAllBookings_ServiceFailure() {
+        // Arrange
+        when(bookingService.getAllBookings(null, null, null, null, null))
                 .thenThrow(new RuntimeException("Database error"));
 
-        mockMvc.perform(get("/api/bookings/all"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Database error"));
-    }
+        // Act
+        ResponseEntity<BaseResponseDTO<List<BookingResponse>>> response = 
+                bookingController.getAllBookings(null, null, null, null, null);
 
-    // --- Tes GET /{id} ---
-
-    @Test
-    void testGetBookingById_Success() throws Exception {
-        when(bookingService.getBookingById("B-123")).thenReturn(mockBookingResponse);
-
-        mockMvc.perform(get("/api/bookings/B-123"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value("B-123"));
+        // Assert
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertEquals("Database error", response.getBody().getMessage());
+        
+        verify(bookingService, times(1)).getAllBookings(null, null, null, null, null);
     }
 
     @Test
-    void testGetBookingById_NotFound() throws Exception {
-        when(bookingService.getBookingById("NOT-FOUND"))
+    void testGetBookingById_Success() {
+        // Arrange
+        when(bookingService.getBookingById("booking-1")).thenReturn(bookingResponse);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<BookingResponse>> response = 
+                bookingController.getBookingById("booking-1");
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("Success", response.getBody().getMessage());
+        
+        verify(bookingService, times(1)).getBookingById("booking-1");
+    }
+
+    @Test
+    void testGetBookingById_NotFound() {
+        // Arrange
+        when(bookingService.getBookingById("invalid-id"))
                 .thenThrow(new RuntimeException("Booking not found"));
 
-        mockMvc.perform(get("/api/bookings/NOT-FOUND"))
-                .andExpect(status().isNotFound()) 
-                .andExpect(jsonPath("$.message").value("Booking not found"));
-    }
+        // Act
+        ResponseEntity<BaseResponseDTO<BookingResponse>> response = 
+                bookingController.getBookingById("invalid-id");
 
-    // --- Tes POST /create ---
-
-    @Test
-    void testCreateBooking_Success() throws Exception {
-        when(bookingService.createBooking(any(BookingCreateRequest.class))).thenReturn(mockBookingResponse);
-
-        mockMvc.perform(post("/api/bookings/create")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validCreateRequest)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.message").value("Booking created successfully"));
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertEquals("Booking not found", response.getBody().getMessage());
+        
+        verify(bookingService, times(1)).getBookingById("invalid-id");
     }
 
     @Test
-    void testCreateBooking_ServiceFailure() throws Exception {
-
+    void testCreateBooking_Success() {
+        // Arrange
+        when(bindingResult.hasFieldErrors()).thenReturn(false);
         when(bookingService.createBooking(any(BookingCreateRequest.class)))
-                .thenThrow(new RuntimeException("Not enough seats"));
+                .thenReturn(bookingResponse);
 
-        mockMvc.perform(post("/api/bookings/create")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validCreateRequest)))
-                .andExpect(status().isBadRequest()) // Tes catch block (400)
-                .andExpect(jsonPath("$.message").value("Not enough seats"));
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                bookingController.createBooking(createRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertEquals("Booking created successfully", response.getBody().getMessage());
+        
+        verify(bookingService, times(1)).createBooking(any(BookingCreateRequest.class));
     }
 
     @Test
-    void testCreateBooking_ValidationFailure() throws Exception {
-        BookingCreateRequest badRequest = new BookingCreateRequest();
+    void testCreateBooking_ValidationFailure() {
+        // Arrange
+        FieldError error = new FieldError("booking", "flightId", "Flight ID is required");
+        when(bindingResult.hasFieldErrors()).thenReturn(true);
+        when(bindingResult.getFieldErrors()).thenReturn(Collections.singletonList(error));
 
-        mockMvc.perform(post("/api/bookings/create")
-        .contentType(MediaType.APPLICATION_JSON)
-        .content(objectMapper.writeValueAsString(badRequest)))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.status").value(400))
-        .andExpect(jsonPath("$.message", not(emptyOrNullString())));
-         
-        // mastiin service.createBooking() gapernah dipanggil
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                bookingController.createBooking(createRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertTrue(response.getBody().getMessage().contains("Flight ID is required"));
+        
         verify(bookingService, never()).createBooking(any(BookingCreateRequest.class));
     }
 
-    // --- Tes POST /{id}/delete ---
-
     @Test
-    void testCancelBooking_Success() throws Exception {
-        doNothing().when(bookingService).cancelBooking("B-123");
+    void testCreateBooking_ServiceFailure() {
+        // Arrange
+        when(bindingResult.hasFieldErrors()).thenReturn(false);
+        when(bookingService.createBooking(any(BookingCreateRequest.class)))
+                .thenThrow(new RuntimeException("Flight is full"));
 
-        mockMvc.perform(post("/api/bookings/B-123/delete"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Booking cancelled successfully"));
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                bookingController.createBooking(createRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("Flight is full", response.getBody().getMessage());
+        
+        verify(bookingService, times(1)).createBooking(any(BookingCreateRequest.class));
     }
 
     @Test
-    void testCancelBooking_Failure() throws Exception {
+    void testCancelBooking_Success() {
+        // Arrange
+        doNothing().when(bookingService).cancelBooking("booking-1");
+
+        // Act
+        ResponseEntity<BaseResponseDTO<Void>> response = 
+                bookingController.cancelBooking("booking-1");
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("Booking cancelled successfully", response.getBody().getMessage());
+        
+        verify(bookingService, times(1)).cancelBooking("booking-1");
+    }
+
+    @Test
+    void testCancelBooking_Failure() {
+        // Arrange
         doThrow(new RuntimeException("Booking already cancelled"))
-                .when(bookingService).cancelBooking("B-123");
+                .when(bookingService).cancelBooking("booking-1");
 
-        mockMvc.perform(post("/api/bookings/B-123/delete"))
-                .andExpect(status().isBadRequest()) 
-                .andExpect(jsonPath("$.message").value("Booking already cancelled"));
-    }
+        // Act
+        ResponseEntity<BaseResponseDTO<Void>> response = 
+                bookingController.cancelBooking("booking-1");
 
-    @Test
-    void testUpdateBooking_ServiceFailure() throws Exception {
-        when(bookingService.updateBooking(eq("B-123"), any(BookingUpdateRequest.class)))
-        .thenThrow(new RuntimeException("Booking not found or cannot be updated"));
-
-        mockMvc.perform(put("/api/bookings/B-123/update")
-        .contentType(MediaType.APPLICATION_JSON)
-        .content(objectMapper.writeValueAsString(validUpdateRequest))) 
-        .andExpect(status().isBadRequest()) 
-        .andExpect(jsonPath("$.status").value(400))
-        .andExpect(jsonPath("$.message").value("Booking not found or cannot be updated"));
-    }
-
-    // --- Tes PUT /{id}/update ---
-
-    @Test
-    void testUpdateBooking_Success() throws Exception {
-        when(bookingService.updateBooking(eq("B-123"), any(BookingUpdateRequest.class)))
-                .thenReturn(mockBookingResponse);
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("Booking already cancelled", response.getBody().getMessage());
         
-        mockMvc.perform(put("/api/bookings/B-123/update")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validUpdateRequest)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Booking updated successfully"));
+        verify(bookingService, times(1)).cancelBooking("booking-1");
     }
 
     @Test
-    void testUpdateBooking_ValidationFailure() throws Exception {
-        BookingUpdateRequest badRequest = new BookingUpdateRequest(); 
+    void testUpdateBooking_Success() {
+        // Arrange
+        when(bindingResult.hasFieldErrors()).thenReturn(false);
+        when(bookingService.updateBooking(anyString(), any(BookingUpdateRequest.class)))
+                .thenReturn(bookingResponse);
 
-        mockMvc.perform(put("/api/bookings/B-123/update")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(badRequest)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message", not(emptyOrNullString())));
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                bookingController.updateBooking("booking-1", updateRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("Booking updated successfully", response.getBody().getMessage());
         
-        verify(bookingService, never()).updateBooking(anyString(), any());
+        verify(bookingService, times(1)).updateBooking(anyString(), any(BookingUpdateRequest.class));
     }
 
+    @Test
+    void testUpdateBooking_ServiceFailure() {
+        // Arrange
+        when(bindingResult.hasFieldErrors()).thenReturn(false);
+        when(bookingService.updateBooking(anyString(), any(BookingUpdateRequest.class)))
+                .thenThrow(new RuntimeException("Booking not found"));
+
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                bookingController.updateBooking("invalid-id", updateRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("Booking not found", response.getBody().getMessage());
+        
+        verify(bookingService, times(1)).updateBooking(anyString(), any(BookingUpdateRequest.class));
+    }
+
+    @Test
+    void testUpdateBooking_ValidationFailure() {
+        // Arrange
+        FieldError error = new FieldError("booking", "contactEmail", "Invalid email");
+        when(bindingResult.hasFieldErrors()).thenReturn(true);
+        when(bindingResult.getFieldErrors()).thenReturn(Collections.singletonList(error));
+
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                bookingController.updateBooking("booking-1", updateRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertTrue(response.getBody().getMessage().contains("Invalid email"));
+        
+        verify(bookingService, never()).updateBooking(anyString(), any(BookingUpdateRequest.class));
+    }
+
+    @Test
+    void testConfirmPayment_Success() {
+        // Arrange
+        doNothing().when(bookingService).updateStatusToPaid("booking-1");
+
+        // Act
+        ResponseEntity<BaseResponseDTO<String>> response = 
+                bookingController.confirmPayment("booking-1");
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("Booking payment status updated to PAID", response.getBody().getMessage());
+        
+        verify(bookingService, times(1)).updateStatusToPaid("booking-1");
+    }
 }

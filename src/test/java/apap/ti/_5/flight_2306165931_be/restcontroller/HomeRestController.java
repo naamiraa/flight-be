@@ -1,59 +1,130 @@
 package apap.ti._5.flight_2306165931_be.restcontroller;
 
+import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.HomeResponseDTO;
 import apap.ti._5.flight_2306165931_be.restservice.home.HomeRestService;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc 
+@ExtendWith(MockitoExtension.class)
 class HomeControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Mock
+    private HomeRestService homeService;
 
-    @MockBean
-    private HomeRestService homeService; 
+    @InjectMocks
+    private HomeController homeController;
 
-    private HomeResponseDTO mockResponseData;
+    private HomeResponseDTO homeResponse;
 
     @BeforeEach
     void setUp() {
-        mockResponseData = new HomeResponseDTO();
-        mockResponseData.setActiveFlightsToday(10L);
-        mockResponseData.setBookingsToday(20L);
-        mockResponseData.setTotalAirlines(5L);
-        mockResponseData.setLastUpdated("Test Update");
+        homeResponse = HomeResponseDTO.builder()
+                .activeFlightsToday(100L)
+                .bookingsToday(50L)
+                .totalAirlines(10L)
+                .lastUpdated("2024-11-30T10:00:00")
+                .build();
     }
 
-   
     @Test
-    void testGetHome_Success_ShouldReturnData() throws Exception {
-       
-        when(homeService.getDashboardData()).thenReturn(mockResponseData);
+    void testGetHome_Success_ReturnsHomeData() {
+        // Arrange
+        when(homeService.getDashboardData()).thenReturn(homeResponse);
 
-        mockMvc.perform(get("/api") 
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk()) 
-                .andExpect(jsonPath("$.status").value(200)) 
-                .andExpect(jsonPath("$.message").value("Success"))
-                .andExpect(jsonPath("$.timestamp").exists())
-                .andExpect(jsonPath("$.data.activeFlightsToday").value(10)) 
-                .andExpect(jsonPath("$.data.bookingsToday").value(20))
-                .andExpect(jsonPath("$.data.totalAirlines").value(5))
-                .andExpect(jsonPath("$.data.lastUpdated").value("Test Update"));
+        // Act
+        ResponseEntity<BaseResponseDTO<HomeResponseDTO>> response = homeController.getHome();
 
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.OK.value(), response.getBody().getStatus());
+        assertEquals("Success", response.getBody().getMessage());
+        assertNotNull(response.getBody().getData());
+        assertEquals(100L, response.getBody().getData().getActiveFlightsToday());
+        assertEquals(50L, response.getBody().getData().getBookingsToday());
+        assertEquals(10L, response.getBody().getData().getTotalAirlines());
+        assertEquals("2024-11-30T10:00:00", response.getBody().getData().getLastUpdated());
+        
         verify(homeService, times(1)).getDashboardData();
+    }
+
+    @Test
+    void testGetHome_ServiceReturnsNull_ReturnsSuccessWithNullData() {
+        // Arrange
+        when(homeService.getDashboardData()).thenReturn(null);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<HomeResponseDTO>> response = homeController.getHome();
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.OK.value(), response.getBody().getStatus());
+        assertEquals("Success", response.getBody().getMessage());
+        assertNull(response.getBody().getData());
+        
+        verify(homeService, times(1)).getDashboardData();
+    }
+
+    @Test
+    void testGetHome_ServiceThrowsException_PropagatesException() {
+        // Arrange
+        when(homeService.getDashboardData())
+                .thenThrow(new RuntimeException("Database connection error"));
+
+        // Act & Assert
+        assertThrows(RuntimeException.class, () -> {
+            homeController.getHome();
+        });
+        
+        verify(homeService, times(1)).getDashboardData();
+    }
+
+    @Test
+    void testGetHome_AllFieldsZero_ReturnsSuccessWithZeroValues() {
+        // Arrange
+        HomeResponseDTO emptyResponse = HomeResponseDTO.builder()
+                .activeFlightsToday(0L)
+                .bookingsToday(0L)
+                .totalAirlines(0L)
+                .lastUpdated("2024-11-30T10:00:00")
+                .build();
+        
+        when(homeService.getDashboardData()).thenReturn(emptyResponse);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<HomeResponseDTO>> response = homeController.getHome();
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(0L, response.getBody().getData().getActiveFlightsToday());
+        assertEquals(0L, response.getBody().getData().getBookingsToday());
+        
+        verify(homeService, times(1)).getDashboardData();
+    }
+
+    @Test
+    void testGetHome_MultipleInvocations_CallsServiceEachTime() {
+        // Arrange
+        when(homeService.getDashboardData()).thenReturn(homeResponse);
+
+        // Act
+        homeController.getHome();
+        homeController.getHome();
+        homeController.getHome();
+
+        // Assert
+        verify(homeService, times(3)).getDashboardData();
     }
 }

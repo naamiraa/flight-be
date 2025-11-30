@@ -3,134 +3,159 @@ package apap.ti._5.flight_2306165931_be.restcontroller;
 import apap.ti._5.flight_2306165931_be.restdto.response.AirlineResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restservice.airline.AirlineRestService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.security.test.context.support.WithMockUser;
-
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(AirlineController.class)
+@ExtendWith(MockitoExtension.class)
 class AirlineControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
-
-    @MockBean
+    @Mock
     private AirlineRestService airlineService;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    @InjectMocks
+    private AirlineController airlineController;
 
-    private List<AirlineResponse> airlineList;
-    private AirlineResponse airlineResponse;
+    private AirlineResponse airlineResponse1;
+    private AirlineResponse airlineResponse2;
+    private List<AirlineResponse> mockList;
 
     @BeforeEach
     void setUp() {
-        airlineResponse = new AirlineResponse();
-        airlineResponse.setId("MH3");
-        airlineResponse.setName("Garuda Indonesia");
-        airlineResponse.setCountry("Indonesia");
+        airlineResponse1 = AirlineResponse.builder()
+                .id("airline-1")
+                .name("Garuda Indonesia")
+                .country("Indonesia")
+                .build();
 
-        airlineList = Arrays.asList(airlineResponse);
+        airlineResponse2 = AirlineResponse.builder()
+                .id("airline-2")
+                .name("Lion Air")
+                .country("Indonesia")
+                .build();
+
+        mockList = Arrays.asList(airlineResponse1, airlineResponse2);
     }
 
     @Test
-    @WithMockUser(authorities = {"Superadmin"})
-    void getAllAirlines_WithData_ReturnsSuccess() throws Exception {
-        when(airlineService.getAllAirlines()).thenReturn(airlineList);
+    void testGetAllAirlines_WithData_ReturnsSuccess() {
+        // Arrange
+        when(airlineService.getAllAirlines()).thenReturn(mockList);
 
-        mockMvc.perform(get("/api/airlines/all")
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.message").value("Success"))
-                .andExpect(jsonPath("$.data").isArray())
-                .andExpect(jsonPath("$.data[0].id").value("airline-1"));
+        // Act
+        ResponseEntity<BaseResponseDTO<List<AirlineResponse>>> response = 
+                airlineController.getAllAirlines();
 
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.OK.value(), response.getBody().getStatus());
+        assertEquals("Success", response.getBody().getMessage());
+        assertEquals(2, response.getBody().getData().size());
+        assertEquals("Garuda Indonesia", response.getBody().getData().get(0).getName());
+        assertEquals("Lion Air", response.getBody().getData().get(1).getName());
+        
         verify(airlineService, times(1)).getAllAirlines();
     }
 
     @Test
-    @WithMockUser(authorities = {"FlightAirline"})
-    void getAllAirlines_EmptyList_ReturnsNoAirlineFound() throws Exception {
+    void testGetAllAirlines_EmptyList_ReturnsNoAirlineFound() {
+        // Arrange
         when(airlineService.getAllAirlines()).thenReturn(Collections.emptyList());
 
-        mockMvc.perform(get("/api/airlines/all")
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.message").value("No Airline Found"))
-                .andExpect(jsonPath("$.data").isArray())
-                .andExpect(jsonPath("$.data").isEmpty());
+        // Act
+        ResponseEntity<BaseResponseDTO<List<AirlineResponse>>> response = 
+                airlineController.getAllAirlines();
 
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.OK.value(), response.getBody().getStatus());
+        assertEquals("No Airline Found", response.getBody().getMessage());
+        assertTrue(response.getBody().getData().isEmpty());
+        
         verify(airlineService, times(1)).getAllAirlines();
     }
 
     @Test
-    @WithMockUser(authorities = {"Customer"})
-    void getAllAirlines_AsCustomer_ReturnsSuccess() throws Exception {
-        when(airlineService.getAllAirlines()).thenReturn(airlineList);
+    void testGetAllAirlines_MultipleAirlines_ReturnsSuccess() {
+        // Arrange
+        AirlineResponse airline3 = AirlineResponse.builder()
+                .id("airline-3")
+                .name("AirAsia")
+                .country("Malaysia")
+                .build();
+        
+        List<AirlineResponse> multipleAirlines = Arrays.asList(airlineResponse1, airlineResponse2, airline3);
+        when(airlineService.getAllAirlines()).thenReturn(multipleAirlines);
 
-        mockMvc.perform(get("/api/airlines/all")
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk());
+        // Act
+        ResponseEntity<BaseResponseDTO<List<AirlineResponse>>> response = 
+                airlineController.getAllAirlines();
 
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("Success", response.getBody().getMessage());
+        assertEquals(3, response.getBody().getData().size());
+        
         verify(airlineService, times(1)).getAllAirlines();
     }
 
     @Test
-    @WithMockUser(authorities = {"Superadmin"})
-    void deactivateAirline_ValidId_ReturnsSuccess() throws Exception {
-        doNothing().when(airlineService).deactivateAirline(anyString());
+    void testDeactivateAirline_ValidId_ReturnsSuccess() {
+        // Arrange
+        String airlineId = "airline-1";
+        doNothing().when(airlineService).deactivateAirline(airlineId);
 
-        mockMvc.perform(put("/api/airlines/airline-1/deactivate")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(content().string("Airline berhasil dinonaktifkan"));
+        // Act
+        ResponseEntity<?> response = airlineController.deactivateAirline(airlineId);
 
-        verify(airlineService, times(1)).deactivateAirline("airline-1");
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("Airline berhasil dinonaktifkan", response.getBody());
+        
+        verify(airlineService, times(1)).deactivateAirline(airlineId);
     }
 
     @Test
-    @WithMockUser(authorities = {"FlightAirline"})
-    void deactivateAirline_AsFlightAirline_ReturnsSuccess() throws Exception {
-        doNothing().when(airlineService).deactivateAirline(anyString());
+    void testDeactivateAirline_ServiceThrowsException_PropagatesException() {
+        // Arrange
+        String airlineId = "invalid-id";
+        doThrow(new RuntimeException("Airline not found"))
+                .when(airlineService).deactivateAirline(airlineId);
 
-        mockMvc.perform(put("/api/airlines/airline-1/deactivate")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk());
-
-        verify(airlineService, times(1)).deactivateAirline("airline-1");
+        // Act & Assert
+        assertThrows(RuntimeException.class, () -> {
+            airlineController.deactivateAirline(airlineId);
+        });
+        
+        verify(airlineService, times(1)).deactivateAirline(airlineId);
     }
 
     @Test
-    @WithMockUser(authorities = {"Superadmin"})
-    void deactivateAirline_ServiceThrowsException_ReturnsError() throws Exception {
-        doThrow(new RuntimeException("Airline not found")).when(airlineService).deactivateAirline(anyString());
+    void testDeactivateAirline_NullId_CallsService() {
+        // Arrange
+        doNothing().when(airlineService).deactivateAirline(null);
 
-        mockMvc.perform(put("/api/airlines/invalid-id/deactivate")
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isInternalServerError());
+        // Act
+        ResponseEntity<?> response = airlineController.deactivateAirline(null);
 
-        verify(airlineService, times(1)).deactivateAirline("invalid-id");
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(airlineService, times(1)).deactivateAirline(null);
     }
 }

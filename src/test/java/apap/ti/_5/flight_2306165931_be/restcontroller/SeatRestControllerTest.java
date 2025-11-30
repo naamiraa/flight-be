@@ -1,146 +1,215 @@
 package apap.ti._5.flight_2306165931_be.restcontroller;
 
+import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.SeatResponse;
 import apap.ti._5.flight_2306165931_be.restservice.seat.SeatRestService;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@ExtendWith(MockitoExtension.class)
 class SeatControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
-
-    @MockBean
+    @Mock
     private SeatRestService seatService;
 
-    private SeatResponse mockSeat1;
-    private SeatResponse mockSeat2;
-    private List<SeatResponse> mockAvailableList;
-    private List<SeatResponse> mockAllList;
-    
-    private final Integer CLASS_FLIGHT_ID = 1;
+    @InjectMocks
+    private SeatController seatController;
+
+    private List<SeatResponse> availableSeats;
+    private List<SeatResponse> allSeats;
+    private SeatResponse availableSeat;
+    private SeatResponse bookedSeat;
 
     @BeforeEach
     void setUp() {
-        mockSeat1 = new SeatResponse();
-        mockSeat1.setId(101); 
-        mockSeat1.setSeatCode("1A");
-        mockSeat1.setIsBooked(false);
-        mockSeat1.setClassFlightId(CLASS_FLIGHT_ID);
+        availableSeat = SeatResponse.builder()
+                .id(1)
+                .seatCode("1A")
+                .isBooked(false)
+                .classFlightId(1)
+                .build();
 
-        mockSeat2 = new SeatResponse();
-        mockSeat2.setId(102);
-        mockSeat2.setSeatCode("1B");
-        mockSeat2.setIsBooked(true);
-        mockSeat2.setClassFlightId(CLASS_FLIGHT_ID);
-        
-        mockAvailableList = List.of(mockSeat1);
-        mockAllList = List.of(mockSeat1, mockSeat2);
+        bookedSeat = SeatResponse.builder()
+                .id(2)
+                .seatCode("1B")
+                .isBooked(true)
+                .classFlightId(1)
+                .build();
+
+        availableSeats = Arrays.asList(availableSeat);
+        allSeats = Arrays.asList(availableSeat, bookedSeat);
     }
 
-    // --- Tes GET /available/{classFlightId} ---
-
     @Test
-    void testGetAvailableSeats_Success_DataFound() throws Exception {
-        when(seatService.getAvailableSeatsByClassFlightId(CLASS_FLIGHT_ID)).thenReturn(mockAvailableList);
+    void testGetAvailableSeats_WithData_ReturnsSuccess() {
+        // Arrange
+        when(seatService.getAvailableSeatsByClassFlightId(1)).thenReturn(availableSeats);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<SeatResponse>>> response = 
+                seatController.getAvailableSeats(1);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.OK.value(), response.getBody().getStatus());
+        assertEquals("Success", response.getBody().getMessage());
+        assertEquals(1, response.getBody().getData().size());
+        assertEquals("1A", response.getBody().getData().get(0).getSeatCode());
+        assertFalse(response.getBody().getData().get(0).getIsBooked());
         
-        mockMvc.perform(get("/api/seats/available/" + CLASS_FLIGHT_ID)
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.message").value("Success")) 
-                .andExpect(jsonPath("$.data", hasSize(1)))
-                .andExpect(jsonPath("$.data[0].seatCode").value("1A"));
-        
-        verify(seatService, times(1)).getAvailableSeatsByClassFlightId(CLASS_FLIGHT_ID);
+        verify(seatService, times(1)).getAvailableSeatsByClassFlightId(1);
     }
 
-
     @Test
-    void testGetAvailableSeats_Success_NoDataFound() throws Exception {
-        when(seatService.getAvailableSeatsByClassFlightId(CLASS_FLIGHT_ID)).thenReturn(Collections.emptyList());
+    void testGetAvailableSeats_NoSeats_ReturnsNoSeatsFound() {
+        // Arrange
+        when(seatService.getAvailableSeatsByClassFlightId(1)).thenReturn(Collections.emptyList());
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<SeatResponse>>> response = 
+                seatController.getAvailableSeats(1);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("No available seats found", response.getBody().getMessage());
+        assertTrue(response.getBody().getData().isEmpty());
         
-        mockMvc.perform(get("/api/seats/available/" + CLASS_FLIGHT_ID))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.message").value("No available seats found")) // Pesan kustom
-                .andExpect(jsonPath("$.data", hasSize(0)));
-        
-        verify(seatService, times(1)).getAvailableSeatsByClassFlightId(CLASS_FLIGHT_ID);
+        verify(seatService, times(1)).getAvailableSeatsByClassFlightId(1);
     }
-    
 
     @Test
-    void testGetAvailableSeats_ServiceFailure() throws Exception {
-        when(seatService.getAvailableSeatsByClassFlightId(CLASS_FLIGHT_ID))
+    void testGetAvailableSeats_ServiceThrowsException_ReturnsInternalServerError() {
+        // Arrange
+        when(seatService.getAvailableSeatsByClassFlightId(anyInt()))
                 .thenThrow(new RuntimeException("Database error"));
-        
-        mockMvc.perform(get("/api/seats/available/" + CLASS_FLIGHT_ID))
-                .andExpect(status().isInternalServerError()) // Cek HTTP 500
-                .andExpect(jsonPath("$.status").value(500))
-                .andExpect(jsonPath("$.message").value("Database error"));
-        
-        verify(seatService, times(1)).getAvailableSeatsByClassFlightId(CLASS_FLIGHT_ID);
-    }
 
-    // --- Tes GET /all/{classFlightId} ---
+        // Act
+        ResponseEntity<BaseResponseDTO<List<SeatResponse>>> response = 
+                seatController.getAvailableSeats(1);
 
-    @Test
-    void testGetAllSeatsByClass_Success_DataFound() throws Exception {
-        when(seatService.getAllSeatsByClassFlightId(CLASS_FLIGHT_ID)).thenReturn(mockAllList);
+        // Assert
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getBody().getStatus());
+        assertEquals("Database error", response.getBody().getMessage());
+        assertNull(response.getBody().getData());
         
-        mockMvc.perform(get("/api/seats/all/" + CLASS_FLIGHT_ID))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.message").value("Success")) 
-                .andExpect(jsonPath("$.data", hasSize(2)))
-                .andExpect(jsonPath("$.data[0].seatCode").value("1A"))
-                .andExpect(jsonPath("$.data[1].seatCode").value("1B"));
-        
-        verify(seatService, times(1)).getAllSeatsByClassFlightId(CLASS_FLIGHT_ID);
-    }
-
-
-    @Test
-    void testGetAllSeatsByClass_Success_NoDataFound() throws Exception {
-        when(seatService.getAllSeatsByClassFlightId(CLASS_FLIGHT_ID)).thenReturn(Collections.emptyList());
-        
-        mockMvc.perform(get("/api/seats/all/" + CLASS_FLIGHT_ID))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.message").value("No seats found for this class")) // Pesan kustom
-                .andExpect(jsonPath("$.data", hasSize(0)));
-        
-        verify(seatService, times(1)).getAllSeatsByClassFlightId(CLASS_FLIGHT_ID);
+        verify(seatService, times(1)).getAvailableSeatsByClassFlightId(1);
     }
 
     @Test
-    void testGetAllSeatsByClass_ServiceFailure() throws Exception {
-        when(seatService.getAllSeatsByClassFlightId(CLASS_FLIGHT_ID))
-                .thenThrow(new RuntimeException("Database error"));
+    void testGetAvailableSeats_MultipleSeats_ReturnsAll() {
+        // Arrange
+        SeatResponse seat2 = SeatResponse.builder()
+                .id(3)
+                .seatCode("2A")
+                .isBooked(false)
+                .classFlightId(1)
+                .build();
         
-        mockMvc.perform(get("/api/seats/all/" + CLASS_FLIGHT_ID))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.status").value(500))
-                .andExpect(jsonPath("$.message").value("Database error"));
+        List<SeatResponse> multipleSeats = Arrays.asList(availableSeat, seat2);
+        when(seatService.getAvailableSeatsByClassFlightId(1)).thenReturn(multipleSeats);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<SeatResponse>>> response = 
+                seatController.getAvailableSeats(1);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(2, response.getBody().getData().size());
         
-        verify(seatService, times(1)).getAllSeatsByClassFlightId(CLASS_FLIGHT_ID);
+        verify(seatService, times(1)).getAvailableSeatsByClassFlightId(1);
+    }
+
+    @Test
+    void testGetAllSeatsByClass_WithData_ReturnsSuccess() {
+        // Arrange
+        when(seatService.getAllSeatsByClassFlightId(1)).thenReturn(allSeats);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<SeatResponse>>> response = 
+                seatController.getAllSeatsByClass(1);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.OK.value(), response.getBody().getStatus());
+        assertEquals("Success", response.getBody().getMessage());
+        assertEquals(2, response.getBody().getData().size());
+        assertEquals("1A", response.getBody().getData().get(0).getSeatCode());
+        assertEquals("1B", response.getBody().getData().get(1).getSeatCode());
+        
+        verify(seatService, times(1)).getAllSeatsByClassFlightId(1);
+    }
+
+    @Test
+    void testGetAllSeatsByClass_NoSeats_ReturnsNoSeatsFound() {
+        // Arrange
+        when(seatService.getAllSeatsByClassFlightId(1)).thenReturn(Collections.emptyList());
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<SeatResponse>>> response = 
+                seatController.getAllSeatsByClass(1);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("No seats found for this class", response.getBody().getMessage());
+        assertTrue(response.getBody().getData().isEmpty());
+        
+        verify(seatService, times(1)).getAllSeatsByClassFlightId(1);
+    }
+
+    @Test
+    void testGetAllSeatsByClass_ServiceThrowsException_ReturnsInternalServerError() {
+        // Arrange
+        when(seatService.getAllSeatsByClassFlightId(anyInt()))
+                .thenThrow(new RuntimeException("Class not found"));
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<SeatResponse>>> response = 
+                seatController.getAllSeatsByClass(1);
+
+        // Assert
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getBody().getStatus());
+        assertEquals("Class not found", response.getBody().getMessage());
+        assertNull(response.getBody().getData());
+        
+        verify(seatService, times(1)).getAllSeatsByClassFlightId(1);
+    }
+
+    @Test
+    void testGetAllSeatsByClass_MixedAvailability_ReturnsAll() {
+        // Arrange
+        when(seatService.getAllSeatsByClassFlightId(1)).thenReturn(allSeats);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<SeatResponse>>> response = 
+                seatController.getAllSeatsByClass(1);
+
+        // Assert
+        assertEquals(2, response.getBody().getData().size());
+        assertFalse(response.getBody().getData().get(0).getIsBooked());
+        assertTrue(response.getBody().getData().get(1).getIsBooked());
+        
+        verify(seatService, times(1)).getAllSeatsByClassFlightId(1);
     }
 }

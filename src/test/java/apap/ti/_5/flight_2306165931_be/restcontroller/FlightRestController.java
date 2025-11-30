@@ -1,307 +1,390 @@
 package apap.ti._5.flight_2306165931_be.restcontroller;
 
-import apap.ti._5.flight_2306165931_be.restdto.request.ClassFlight.ClassFlightRequest;
 import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightCreateRequest;
+import apap.ti._5.flight_2306165931_be.restdto.request.Flight.FlightUpdateRequest;
+import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.ClassFlightResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightDetailResponse;
 import apap.ti._5.flight_2306165931_be.restdto.response.FlightResponse;
 import apap.ti._5.flight_2306165931_be.restservice.classflight.ClassFlightRestService;
 import apap.ti._5.flight_2306165931_be.restservice.flight.FlightRestService;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@ExtendWith(MockitoExtension.class)
 class FlightControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @MockBean
+    @Mock
     private FlightRestService flightService;
-    
-    @MockBean
+
+    @Mock
     private ClassFlightRestService classFlightService;
 
-    private FlightResponse mockFlightResponse;
-    private FlightDetailResponse mockFlightDetailResponse;
-    private FlightCreateRequest validFlightCreateRequest;
-    private ClassFlightResponseDTO mockClassFlightResponse;
+    @Mock
+    private BindingResult bindingResult;
+
+    @InjectMocks
+    private FlightController flightController;
+
+    private FlightResponse flightResponse;
+    private FlightDetailResponse flightDetailResponse;
+    private List<FlightResponse> flightList;
+    private FlightCreateRequest createRequest;
+    private FlightUpdateRequest updateRequest;
+    private List<ClassFlightResponseDTO> classList;
 
     @BeforeEach
     void setUp() {
-        mockFlightResponse = new FlightResponse();
-        mockFlightResponse.setId("GA123");
-        mockFlightResponse.setOriginAirportCode("CGK");
+        flightResponse = FlightResponse.builder()
+                .id("flight-1")
+                .airlineId("airline-1")
+                .airlineName("Garuda Indonesia")
+                .airplaneId("airplane-1")
+                .airplaneModel("Boeing 737")
+                .originAirportCode("CGK")
+                .originAirportName("Soekarno-Hatta")
+                .destinationAirportCode("DPS")
+                .destinationAirportName("Ngurah Rai")
+                .departureTime(LocalDateTime.now())
+                .arrivalTime(LocalDateTime.now().plusHours(2))
+                .status("SCHEDULED")
+                .isDeleted(false)
+                .build();
+
+        flightDetailResponse = FlightDetailResponse.builder()
+                .id("flight-1")
+                .airlineId("airline-1")
+                .airlineName("Garuda Indonesia")
+                .status("SCHEDULED")
+                .build();
+
+        ClassFlightResponseDTO classDTO = ClassFlightResponseDTO.builder()
+                .id(1)
+                .classType("ECONOMY")
+                .seatCapacity(100)
+                .availableSeats(50)
+                .price(BigDecimal.valueOf(1000000))
+                .build();
+
+        classList = Arrays.asList(classDTO);
+        flightList = Arrays.asList(flightResponse);
         
-        mockFlightDetailResponse = new FlightDetailResponse();
-        mockFlightDetailResponse.setId("GA123");
-        mockFlightDetailResponse.setOriginAirportCode("CGK");
-        mockFlightDetailResponse.setStatus("Scheduled");
-
-        mockClassFlightResponse = new ClassFlightResponseDTO();
-        mockClassFlightResponse.setId(1);
-        mockClassFlightResponse.setClassType("Economy");
-
-       
-        ClassFlightRequest mockClassRequest = new ClassFlightRequest();
-        mockClassRequest.setClassType("Economy");
-        mockClassRequest.setSeatCapacity(150);
-        mockClassRequest.setPrice(new BigDecimal("100"));
-        
-        validFlightCreateRequest = new FlightCreateRequest();
-        validFlightCreateRequest.setAirlineId("GA");
-        validFlightCreateRequest.setAirplaneId("PK-GAA");
-        validFlightCreateRequest.setOriginAirportCode("CGK");
-        validFlightCreateRequest.setDestinationAirportCode("DPS");
-        validFlightCreateRequest.setDepartureTime(LocalDateTime.now().plusDays(1));
-        validFlightCreateRequest.setArrivalTime(LocalDateTime.now().plusDays(1).plusHours(2));
-        validFlightCreateRequest.setClasses(List.of(mockClassRequest));
-        validFlightCreateRequest.setTerminal("T3");
-        validFlightCreateRequest.setGate("G5"); 
-        validFlightCreateRequest.setBaggageAllowance(20);
-        validFlightCreateRequest.setFacilities("Wi-Fi");
-    }
-
-    // --- Tes GET /all ---
-
-    @Test
-    void testGetAllFlights_Success_DataFound() throws Exception {
-        when(flightService.getAllFlights(any(), any(), any(), any(), any(), any(), any()))
-                .thenReturn(List.of(mockFlightResponse));
-        
-        mockMvc.perform(get("/api/flights/all"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Success"))
-                .andExpect(jsonPath("$.data", hasSize(1)));
+        createRequest = new FlightCreateRequest();
+        updateRequest = new FlightUpdateRequest();
     }
 
     @Test
-    void testGetAllFlights_Success_NoDataFound() throws Exception {
-        when(flightService.getAllFlights(any(), any(), any(), any(), any(), any(), any()))
+    void testGetAllFlights_Success_DataFound() {
+        // Arrange
+        when(flightService.getAllFlights(null, null, null, null, null, null, null))
+                .thenReturn(flightList);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<FlightResponse>>> response = 
+                flightController.getAllFlights(null, null, null, null, null, null, null);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("Success", response.getBody().getMessage());
+        assertEquals(1, response.getBody().getData().size());
+        
+        verify(flightService, times(1)).getAllFlights(null, null, null, null, null, null, null);
+    }
+
+    @Test
+    void testGetAllFlights_Success_NoDataFound() {
+        // Arrange
+        when(flightService.getAllFlights(null, null, null, null, null, null, null))
                 .thenReturn(Collections.emptyList());
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<FlightResponse>>> response = 
+                flightController.getAllFlights(null, null, null, null, null, null, null);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("No flights found", response.getBody().getMessage());
+        assertTrue(response.getBody().getData().isEmpty());
         
-        mockMvc.perform(get("/api/flights/all"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("No flights found"))
-                .andExpect(jsonPath("$.data", hasSize(0)));
+        verify(flightService, times(1)).getAllFlights(null, null, null, null, null, null, null);
     }
 
     @Test
-    void testGetAllFlights_ServiceFailure() throws Exception {
-        when(flightService.getAllFlights(any(), any(), any(), any(), any(), any(), any()))
+    void testGetAllFlights_ServiceFailure() {
+        // Arrange
+        when(flightService.getAllFlights(null, null, null, null, null, null, null))
                 .thenThrow(new RuntimeException("Database error"));
 
-        mockMvc.perform(get("/api/flights/all"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.status").value(500))
-                .andExpect(jsonPath("$.message").value("Database error"));
-    }
+        // Act
+        ResponseEntity<BaseResponseDTO<List<FlightResponse>>> response = 
+                flightController.getAllFlights(null, null, null, null, null, null, null);
 
-    // --- Tes GET /{id} (getFlightDetail) ---
-
-    @Test
-    void testGetFlightDetail_Success() throws Exception {
-        when(flightService.getFlightDetail("GA123")).thenReturn(mockFlightDetailResponse);
-
-        mockMvc.perform(get("/api/flights/GA123"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Success"))
-                .andExpect(jsonPath("$.data.id").value("GA123"));
+        // Assert
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertEquals("Database error", response.getBody().getMessage());
+        
+        verify(flightService, times(1)).getAllFlights(null, null, null, null, null, null, null);
     }
 
     @Test
-    void testGetFlightDetail_NotFound() throws Exception {
-        when(flightService.getFlightDetail("NOT-FOUND"))
+    void testGetFlightDetail_Success() {
+        // Arrange
+        when(flightService.getFlightDetail("flight-1")).thenReturn(flightDetailResponse);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<FlightDetailResponse>> response = 
+                flightController.getFlightDetail("flight-1");
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("Success", response.getBody().getMessage());
+        assertNotNull(response.getBody().getData());
+        
+        verify(flightService, times(1)).getFlightDetail("flight-1");
+    }
+
+    @Test
+    void testGetFlightDetail_NotFound() {
+        // Arrange
+        when(flightService.getFlightDetail("invalid-id"))
                 .thenThrow(new RuntimeException("Flight not found"));
-        
-        mockMvc.perform(get("/api/flights/NOT-FOUND"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.message").value("Flight not found"));
-    }
 
-    // --- Tes POST /create ---
-    
-    @Test
-    void testCreateFlight_Success() throws Exception {
-        when(flightService.createFlight(any(FlightCreateRequest.class))).thenReturn(mockFlightResponse);
+        // Act
+        ResponseEntity<BaseResponseDTO<FlightDetailResponse>> response = 
+                flightController.getFlightDetail("invalid-id");
 
-        mockMvc.perform(post("/api/flights/create")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validFlightCreateRequest)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value(201))
-                .andExpect(jsonPath("$.message").value("Flight created successfully!"));
-    }
-    
-    @Test
-    void testCreateFlight_ValidationFailure() throws Exception {
-        FlightCreateRequest badRequest = new FlightCreateRequest(); 
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertEquals("Flight not found", response.getBody().getMessage());
         
-        mockMvc.perform(post("/api/flights/create")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(badRequest)))
-                .andExpect(status().isBadRequest()) 
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message", not(emptyOrNullString())));
-        
-        verify(flightService, never()).createFlight(any());
+        verify(flightService, times(1)).getFlightDetail("invalid-id");
     }
 
     @Test
-    void testCreateFlight_ServiceFailure() throws Exception {
+    void testCreateFlight_Success() {
+        // Arrange
+        when(bindingResult.hasFieldErrors()).thenReturn(false);
         when(flightService.createFlight(any(FlightCreateRequest.class)))
-                .thenThrow(new RuntimeException("Airplane overlap"));
+                .thenReturn(flightResponse);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                flightController.createFlight(createRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertEquals("Flight created successfully!", response.getBody().getMessage());
         
-        mockMvc.perform(post("/api/flights/create")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validFlightCreateRequest)))
-                .andExpect(status().isBadRequest()) 
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Airplane overlap"));
+        verify(flightService, times(1)).createFlight(any(FlightCreateRequest.class));
     }
 
-    // --- Tes GET /{id}/update (getFlightForUpdate) ---
+    @Test
+    void testCreateFlight_ValidationFailure() {
+        // Arrange
+        FieldError error = new FieldError("flight", "airlineId", "Airline ID is required");
+        when(bindingResult.hasFieldErrors()).thenReturn(true);
+        when(bindingResult.getFieldErrors()).thenReturn(Collections.singletonList(error));
+
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                flightController.createFlight(createRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertTrue(response.getBody().getMessage().contains("Airline ID is required"));
+        
+        verify(flightService, never()).createFlight(any(FlightCreateRequest.class));
+    }
 
     @Test
-    void testGetFlightForUpdate_Success() throws Exception {
-        when(flightService.getFlightById("GA123")).thenReturn(mockFlightResponse);
+    void testCreateFlight_ServiceFailure() {
+        // Arrange
+        when(bindingResult.hasFieldErrors()).thenReturn(false);
+        when(flightService.createFlight(any(FlightCreateRequest.class)))
+                .thenThrow(new RuntimeException("Airplane not available"));
+
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                flightController.createFlight(createRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("Airplane not available", response.getBody().getMessage());
         
-        mockMvc.perform(get("/api/flights/GA123/update"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Success"))
-                .andExpect(jsonPath("$.data.id").value("GA123"));
+        verify(flightService, times(1)).createFlight(any(FlightCreateRequest.class));
     }
-    
+
     @Test
-    void testGetFlightForUpdate_NotFound() throws Exception {
-        when(flightService.getFlightById("NOT-FOUND"))
+    void testGetFlightForUpdate_Success() {
+        // Arrange
+        when(flightService.getFlightById("flight-1")).thenReturn(flightResponse);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<FlightResponse>> response = 
+                flightController.getFlightForUpdate("flight-1");
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("Success", response.getBody().getMessage());
+        
+        verify(flightService, times(1)).getFlightById("flight-1");
+    }
+
+    @Test
+    void testGetFlightForUpdate_NotFound() {
+        // Arrange
+        when(flightService.getFlightById("invalid-id"))
                 .thenThrow(new RuntimeException("Flight not found"));
-        
-        mockMvc.perform(get("/api/flights/NOT-FOUND/update"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.message").value("Flight not found"));
-    }
 
-    // --- Tes PUT /{id}/update ---
+        // Act
+        ResponseEntity<BaseResponseDTO<FlightResponse>> response = 
+                flightController.getFlightForUpdate("invalid-id");
 
-//     @Test
-//     void testUpdateFlight_Success() throws Exception {
-//         when(flightService.updateFlight(eq("GA123"), any(FlightCreateRequest.class)))
-//                 .thenReturn(mockFlightResponse);
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertEquals("Flight not found", response.getBody().getMessage());
         
-//         mockMvc.perform(put("/api/flights/GA123/update")
-//                 .contentType(MediaType.APPLICATION_JSON)
-//                 .content(objectMapper.writeValueAsString(validFlightCreateRequest)))
-//                 .andExpect(status().isOk())
-//                 .andExpect(jsonPath("$.message").value("Flight updated successfully"));
-//     }
-
-//     @Test
-//     void testUpdateFlight_ValidationFailure() throws Exception {
-//         FlightCreateRequest badRequest = new FlightCreateRequest();
-        
-//         mockMvc.perform(put("/api/flights/GA123/update")
-//                 .contentType(MediaType.APPLICATION_JSON)
-//                 .content(objectMapper.writeValueAsString(badRequest)))
-//                 .andExpect(status().isBadRequest()) 
-//                 .andExpect(jsonPath("$.status").value(400));
-        
-//         verify(flightService, never()).updateFlight(anyString(), any());
-//     }
-    
-//     @Test
-//     void testUpdateFlight_ServiceFailure() throws Exception {
-//         when(flightService.updateFlight(eq("GA123"), any(FlightCreateRequest.class)))
-//                 .thenThrow(new RuntimeException("Airplane overlap"));
-        
-//         mockMvc.perform(put("/api/flights/GA123/update")
-//                 .contentType(MediaType.APPLICATION_JSON)
-//                 .content(objectMapper.writeValueAsString(validFlightCreateRequest)))
-//                 .andExpect(status().isBadRequest())
-//                 .andExpect(jsonPath("$.message").value("Airplane overlap"));
-//     }
-
-    // --- Tes POST /{id}/delete (cancelFlight) ---
-
-    @Test
-    void testCancelFlight_Success() throws Exception {
-        doNothing().when(flightService).cancelFlight("GA123");
-
-        mockMvc.perform(post("/api/flights/GA123/delete"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Flight cancelled successfully"));
-        
-        verify(flightService, times(1)).cancelFlight("GA123");
+        verify(flightService, times(1)).getFlightById("invalid-id");
     }
 
     @Test
-    void testCancelFlight_Failure() throws Exception {
-        doThrow(new RuntimeException("Flight is in progress"))
-                .when(flightService).cancelFlight("GA123");
-        
-        mockMvc.perform(post("/api/flights/GA123/delete"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Flight is in progress"));
-    }
+    void testUpdateFlight_Success() {
+        // Arrange
+        when(bindingResult.hasFieldErrors()).thenReturn(false);
+        when(flightService.updateFlight(anyString(), any(FlightUpdateRequest.class)))
+                .thenReturn(flightResponse);
 
-    // --- Tes GET /{flightId}/classes ---
-    
-    @Test
-    void testGetClassesForFlight_Success_DataFound() throws Exception {
-        when(classFlightService.getClassesByFlightId("GA123"))
-                .thenReturn(List.of(mockClassFlightResponse));
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                flightController.updateFlight("flight-1", updateRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("Flight updated successfully", response.getBody().getMessage());
         
-        mockMvc.perform(get("/api/flights/GA123/classes"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Success"))
-                .andExpect(jsonPath("$.data", hasSize(1)));
+        verify(flightService, times(1)).updateFlight(anyString(), any(FlightUpdateRequest.class));
     }
 
     @Test
-    void testGetClassesForFlight_Success_NoDataFound() throws Exception {
-        when(classFlightService.getClassesByFlightId("GA123"))
+    void testUpdateFlight_ValidationFailure() {
+        // Arrange
+        FieldError error = new FieldError("flight", "departureTime", "Invalid time");
+        when(bindingResult.hasFieldErrors()).thenReturn(true);
+        when(bindingResult.getFieldErrors()).thenReturn(Collections.singletonList(error));
+
+        // Act
+        ResponseEntity<BaseResponseDTO<?>> response = 
+                flightController.updateFlight("flight-1", updateRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertTrue(response.getBody().getMessage().contains("Invalid time"));
+        
+        verify(flightService, never()).updateFlight(anyString(), any(FlightUpdateRequest.class));
+    }
+
+    @Test
+    void testCancelFlight_Success() {
+        // Arrange
+        doNothing().when(flightService).cancelFlight("flight-1");
+
+        // Act
+        ResponseEntity<BaseResponseDTO<Void>> response = 
+                flightController.cancelFlight("flight-1");
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("Flight cancelled successfully", response.getBody().getMessage());
+        
+        verify(flightService, times(1)).cancelFlight("flight-1");
+    }
+
+    @Test
+    void testCancelFlight_Failure() {
+        // Arrange
+        doThrow(new RuntimeException("Flight has bookings"))
+                .when(flightService).cancelFlight("flight-1");
+
+        // Act
+        ResponseEntity<BaseResponseDTO<Void>> response = 
+                flightController.cancelFlight("flight-1");
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("Flight has bookings", response.getBody().getMessage());
+        
+        verify(flightService, times(1)).cancelFlight("flight-1");
+    }
+
+    @Test
+    void testGetClassesForFlight_Success_DataFound() {
+        // Arrange
+        when(classFlightService.getClassesByFlightId("flight-1")).thenReturn(classList);
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<ClassFlightResponseDTO>>> response = 
+                flightController.getClassesForFlight("flight-1");
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("Success", response.getBody().getMessage());
+        assertEquals(1, response.getBody().getData().size());
+        
+        verify(classFlightService, times(1)).getClassesByFlightId("flight-1");
+    }
+
+    @Test
+    void testGetClassesForFlight_Success_NoDataFound() {
+        // Arrange
+        when(classFlightService.getClassesByFlightId("flight-1"))
                 .thenReturn(Collections.emptyList());
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<ClassFlightResponseDTO>>> response = 
+                flightController.getClassesForFlight("flight-1");
+
+        // Assert
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("No classes found for this flight", response.getBody().getMessage());
+        assertTrue(response.getBody().getData().isEmpty());
         
-        mockMvc.perform(get("/api/flights/GA123/classes"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("No classes found for this flight"))
-                .andExpect(jsonPath("$.data", hasSize(0)));
+        verify(classFlightService, times(1)).getClassesByFlightId("flight-1");
     }
 
     @Test
-    void testGetClassesForFlight_FlightNotFound() throws Exception {
-        when(classFlightService.getClassesByFlightId("NOT-FOUND"))
+    void testGetClassesForFlight_FlightNotFound() {
+        // Arrange
+        when(classFlightService.getClassesByFlightId("invalid-id"))
                 .thenThrow(new RuntimeException("Flight not found"));
+
+        // Act
+        ResponseEntity<BaseResponseDTO<List<ClassFlightResponseDTO>>> response = 
+                flightController.getClassesForFlight("invalid-id");
+
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertEquals("Flight not found", response.getBody().getMessage());
         
-        mockMvc.perform(get("/api/flights/NOT-FOUND/classes"))
-                .andExpect(status().isNotFound()) 
-                .andExpect(jsonPath("$.message").value("Flight not found"));
+        verify(classFlightService, times(1)).getClassesByFlightId("invalid-id");
     }
-    
 }

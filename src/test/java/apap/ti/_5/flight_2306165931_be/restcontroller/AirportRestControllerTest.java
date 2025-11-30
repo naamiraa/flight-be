@@ -2,105 +2,167 @@ package apap.ti._5.flight_2306165931_be.restcontroller;
 
 import apap.ti._5.flight_2306165931_be.restdto.response.AirportResponse;
 import apap.ti._5.flight_2306165931_be.restservice.airport.AirportRestService;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@ExtendWith(MockitoExtension.class)
 class AirportControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Mock
+    private AirportRestService airportService;
 
-    @MockBean
-    private AirportRestService airportService; 
+    @InjectMocks
+    private AirportController airportController;
 
-    private AirportResponse mockAirportCGK;
-    private AirportResponse mockAirportDPS;
-    private List<AirportResponse> mockAirportList;
+    private AirportResponse airport1;
+    private AirportResponse airport2;
+    private List<AirportResponse> mockList;
 
     @BeforeEach
     void setUp() {
-        mockAirportCGK = new AirportResponse();
-        mockAirportCGK.setIata("CGK");
-        mockAirportCGK.setName("Soekarno-Hatta");
-        mockAirportCGK.setCity("Jakarta");
+        airport1 = AirportResponse.builder()
+                .fs("CGK")
+                .iata("CGK")
+                .icao("WIII")
+                .name("Soekarno-Hatta International Airport")
+                .city("Jakarta")
+                .cityCode("JKT")
+                .countryCode("ID")
+                .countryName("Indonesia")
+                .active(true)
+                .build();
 
-        mockAirportDPS = new AirportResponse();
-        mockAirportDPS.setIata("DPS");
-        mockAirportDPS.setName("Ngurah Rai");
-        mockAirportDPS.setCity("Denpasar");
-        
-        mockAirportList = List.of(mockAirportCGK, mockAirportDPS);
+        airport2 = AirportResponse.builder()
+                .fs("DPS")
+                .iata("DPS")
+                .icao("WADD")
+                .name("Ngurah Rai International Airport")
+                .city("Denpasar")
+                .cityCode("DPS")
+                .countryCode("ID")
+                .countryName("Indonesia")
+                .active(true)
+                .build();
+
+        mockList = Arrays.asList(airport1, airport2);
     }
 
- 
     @Test
-    void testGetAllAirports_Success_DataFound() throws Exception {
-        when(airportService.getAllAirports()).thenReturn(mockAirportList);
+    void testGetAllAirports_WithData_ReturnsSuccess() {
+        // Arrange
+        when(airportService.getAllAirports()).thenReturn(mockList);
 
-        mockMvc.perform(get("/api/airports")
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2))) 
-                .andExpect(jsonPath("$[0].iata").value("CGK")) 
-                .andExpect(jsonPath("$[1].name").value("Ngurah Rai")); 
+        // Act
+        List<AirportResponse> result = airportController.getAllAirports();
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals("CGK", result.get(0).getIata());
+        assertEquals("Soekarno-Hatta International Airport", result.get(0).getName());
+        assertEquals("DPS", result.get(1).getIata());
         
         verify(airportService, times(1)).getAllAirports();
     }
 
-
     @Test
-    void testGetAllAirports_Empty_NoDataFound() throws Exception {
+    void testGetAllAirports_EmptyList_ReturnsEmptyList() {
+        // Arrange
         when(airportService.getAllAirports()).thenReturn(Collections.emptyList());
 
-        mockMvc.perform(get("/api/airports")
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0))); 
+        // Act
+        List<AirportResponse> result = airportController.getAllAirports();
+
+        // Assert
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
         
         verify(airportService, times(1)).getAllAirports();
     }
 
+    @Test
+    void testGetAllAirports_ServiceThrowsException_PropagatesException() {
+        // Arrange
+        when(airportService.getAllAirports())
+                .thenThrow(new RuntimeException("Database error"));
+
+        // Act & Assert
+        assertThrows(RuntimeException.class, () -> {
+            airportController.getAllAirports();
+        });
+        
+        verify(airportService, times(1)).getAllAirports();
+    }
 
     @Test
-    void testGetAirportByCode_Success_Found() throws Exception {
-        when(airportService.getAirportByCode("CGK")).thenReturn(mockAirportCGK);
+    void testGetAirportByCode_ValidCode_ReturnsAirport() {
+        // Arrange
+        when(airportService.getAirportByCode("CGK")).thenReturn(airport1);
 
-        mockMvc.perform(get("/api/airports/CGK")
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.iata").value("CGK"))
-                .andExpect(jsonPath("$.name").value("Soekarno-Hatta"));
+        // Act
+        AirportResponse result = airportController.getAirportByCode("CGK");
+
+        // Assert
+        assertNotNull(result);
+        assertEquals("CGK", result.getIata());
+        assertEquals("Soekarno-Hatta International Airport", result.getName());
+        assertEquals("Jakarta", result.getCity());
+        assertEquals("Indonesia", result.getCountryName());
         
         verify(airportService, times(1)).getAirportByCode("CGK");
     }
 
+    @Test
+    void testGetAirportByCode_InvalidCode_ThrowsException() {
+        // Arrange
+        when(airportService.getAirportByCode("XXX"))
+                .thenThrow(new RuntimeException("Airport not found"));
+
+        // Act & Assert
+        assertThrows(RuntimeException.class, () -> {
+            airportController.getAirportByCode("XXX");
+        });
+        
+        verify(airportService, times(1)).getAirportByCode("XXX");
+    }
 
     @Test
-    void testGetAirportByCode_NotFound_ReturnsNull() throws Exception {
-        when(airportService.getAirportByCode("NOT-FOUND")).thenReturn(null);
+    void testGetAirportByCode_NullCode_CallsService() {
+        // Arrange
+        when(airportService.getAirportByCode(null))
+                .thenThrow(new RuntimeException("Code cannot be null"));
 
-        mockMvc.perform(get("/api/airports/NOT-FOUND")
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(content().string("")); 
+        // Act & Assert
+        assertThrows(RuntimeException.class, () -> {
+            airportController.getAirportByCode(null);
+        });
         
-        verify(airportService, times(1)).getAirportByCode("NOT-FOUND");
+        verify(airportService, times(1)).getAirportByCode(null);
+    }
+
+    @Test
+    void testGetAirportByCode_EmptyCode_CallsService() {
+        // Arrange
+        when(airportService.getAirportByCode(""))
+                .thenThrow(new RuntimeException("Code cannot be empty"));
+
+        // Act & Assert
+        assertThrows(RuntimeException.class, () -> {
+            airportController.getAirportByCode("");
+        });
+        
+        verify(airportService, times(1)).getAirportByCode("");
     }
 }

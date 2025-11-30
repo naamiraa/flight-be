@@ -9,12 +9,13 @@ import apap.ti._5.flight_2306165931_be.restservice.passenger.PassengerRestServic
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,7 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class PassengerServiceImplTest {
+class PassengerRestServiceImplTest {
 
     @Mock
     private PassengerRepository passengerRepository;
@@ -30,128 +31,224 @@ class PassengerServiceImplTest {
     @InjectMocks
     private PassengerRestServiceImpl passengerService;
 
-    private Passenger p1_Male, p2_Female, p3_Other, p4_Unknown;
-    private List<Passenger> allPassengers;
-    private LocalDate testDate = LocalDate.now().minusYears(20);
+    private Passenger passenger1;
+    private Passenger passenger2;
+    private PassengerCreateRequest createRequest;
 
     @BeforeEach
     void setUp() {
-        p1_Male = new Passenger();
-        p1_Male.setId("P1");
-        p1_Male.setFullName("John Doe");
-        p1_Male.setBirthDate(testDate);
-        p1_Male.setGender(1);
-        p1_Male.setIdPassport("A123");
+        passenger1 = Passenger.builder()
+                .id("pass-1")
+                .fullName("John Doe")
+                .birthDate(LocalDate.of(1990, 5, 15))
+                .gender(1) // Male
+                .idPassport("A12345678")
+                .build();
 
-        p2_Female = new Passenger();
-        p2_Female.setId("P2");
-        p2_Female.setFullName("Jane Smith");
-        p2_Female.setBirthDate(testDate);
-        p2_Female.setGender(2);
-        p2_Female.setIdPassport("B456");
+        passenger2 = Passenger.builder()
+                .id("pass-2")
+                .fullName("Jane Smith")
+                .birthDate(LocalDate.of(1995, 8, 20))
+                .gender(2) // Female
+                .idPassport("B98765432")
+                .build();
 
-        p3_Other = new Passenger();
-        p3_Other.setId("P3");
-        p3_Other.setFullName("Alex Johnson");
-        p3_Other.setBirthDate(testDate);
-        p3_Other.setGender(3);
-        p3_Other.setIdPassport("C789");
-
-        p4_Unknown = new Passenger();
-        p4_Unknown.setId("P4");
-        p4_Unknown.setFullName("Baby Doe");
-        p4_Unknown.setBirthDate(testDate);
-        p4_Unknown.setGender(99);
-        p4_Unknown.setIdPassport("D000");
-
-        allPassengers = List.of(p1_Male, p2_Female, p3_Other, p4_Unknown);
+        createRequest = new PassengerCreateRequest();
+        createRequest.setFullName("John Doe");
+        createRequest.setBirthDate(LocalDate.of(1990, 5, 15));
+        createRequest.setGender(1);
+        createRequest.setIdPassport("A12345678");
     }
 
-
     @Test
-    void testCreatePassenger_Success() {
-        PassengerCreateRequest request = new PassengerCreateRequest();
-        request.setFullName("New Passenger");
-        request.setBirthDate(testDate);
-        request.setGender(1);
-        request.setIdPassport("N123");
+    void testCreatePassenger_ValidRequest_ReturnsPassenger() {
+        // Arrange
+        when(passengerRepository.save(any(Passenger.class))).thenReturn(passenger1);
 
-        ArgumentCaptor<Passenger> passengerCaptor = ArgumentCaptor.forClass(Passenger.class);
-        
-        Passenger savedPassenger = new Passenger();
-        savedPassenger.setId("P-NEW");
-        savedPassenger.setFullName("New Passenger");
-        savedPassenger.setBirthDate(testDate);
-        savedPassenger.setGender(1);
-        savedPassenger.setIdPassport("N123");      
+        // Act
+        PassengerResponseDTO result = passengerService.createPassenger(createRequest);
 
-        when(passengerRepository.save(passengerCaptor.capture())).thenReturn(savedPassenger);
-
-        PassengerResponseDTO result = passengerService.createPassenger(request);
-
-     
+        // Assert
         assertNotNull(result);
-        assertEquals("P-NEW", result.getId());
-        assertEquals("New Passenger", result.getFullName());
+        assertEquals("pass-1", result.getId());
+        assertEquals("John Doe", result.getFullName());
+        assertEquals(LocalDate.of(1990, 5, 15), result.getBirthDate());
         assertEquals("Male", result.getGender());
-
-        Passenger capturedPassenger = passengerCaptor.getValue();
-        assertNull(capturedPassenger.getId()); 
-        assertEquals("New Passenger", capturedPassenger.getFullName());
-        assertEquals("N123", capturedPassenger.getIdPassport());
-        
+        assertEquals("A12345678", result.getIdPassport());
         verify(passengerRepository, times(1)).save(any(Passenger.class));
     }
 
-  
     @Test
-    void testGetAllPassengers_WithSearch_ShouldCallFindBy() {
-        String search = "Doe";
-        when(passengerRepository.findByFullNameContainingIgnoreCaseOrIdPassportContainingIgnoreCase(search, search))
-                .thenReturn(List.of(p1_Male, p4_Unknown));
+    void testCreatePassenger_FemaleGender_ReturnsCorrectGender() {
+        // Arrange
+        createRequest.setGender(2);
+        passenger1.setGender(2);
+        when(passengerRepository.save(any(Passenger.class))).thenReturn(passenger1);
 
-        List<PassengerResponseDTO> result = passengerService.getAllPassengers(search);
+        // Act
+        PassengerResponseDTO result = passengerService.createPassenger(createRequest);
 
+        // Assert
+        assertEquals("Female", result.getGender());
+    }
+
+    @Test
+    void testCreatePassenger_OtherGender_ReturnsCorrectGender() {
+        // Arrange
+        createRequest.setGender(3);
+        passenger1.setGender(3);
+        when(passengerRepository.save(any(Passenger.class))).thenReturn(passenger1);
+
+        // Act
+        PassengerResponseDTO result = passengerService.createPassenger(createRequest);
+
+        // Assert
+        assertEquals("Other", result.getGender());
+    }
+
+    @Test
+    void testCreatePassenger_UnknownGender_ReturnsUnknown() {
+        // Arrange
+        createRequest.setGender(99);
+        passenger1.setGender(99);
+        when(passengerRepository.save(any(Passenger.class))).thenReturn(passenger1);
+
+        // Act
+        PassengerResponseDTO result = passengerService.createPassenger(createRequest);
+
+        // Assert
+        assertEquals("Unknown", result.getGender());
+    }
+
+    @Test
+    void testGetAllPassengers_NoSearch_ReturnsAllPassengers() {
+        // Arrange
+        when(passengerRepository.findAll()).thenReturn(Arrays.asList(passenger1, passenger2));
+
+        // Act
+        List<PassengerResponseDTO> result = passengerService.getAllPassengers(null);
+
+        // Assert
         assertNotNull(result);
         assertEquals(2, result.size());
         assertEquals("John Doe", result.get(0).getFullName());
-        assertEquals("Baby Doe", result.get(1).getFullName());
+        assertEquals("Jane Smith", result.get(1).getFullName());
+        verify(passengerRepository, times(1)).findAll();
+        verify(passengerRepository, never()).findByFullNameContainingIgnoreCaseOrIdPassportContainingIgnoreCase(anyString(), anyString());
+    }
 
-        verify(passengerRepository, times(1)).findByFullNameContainingIgnoreCaseOrIdPassportContainingIgnoreCase(search, search);
+    @Test
+    void testGetAllPassengers_EmptySearch_ReturnsAllPassengers() {
+        // Arrange
+        when(passengerRepository.findAll()).thenReturn(Arrays.asList(passenger1, passenger2));
+
+        // Act
+        List<PassengerResponseDTO> result = passengerService.getAllPassengers("");
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        verify(passengerRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllPassengers_BlankSearch_ReturnsAllPassengers() {
+        // Arrange
+        when(passengerRepository.findAll()).thenReturn(Arrays.asList(passenger1, passenger2));
+
+        // Act
+        List<PassengerResponseDTO> result = passengerService.getAllPassengers("   ");
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        verify(passengerRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllPassengers_WithSearch_ReturnsFilteredPassengers() {
+        // Arrange
+        when(passengerRepository.findByFullNameContainingIgnoreCaseOrIdPassportContainingIgnoreCase("John", "John"))
+                .thenReturn(Arrays.asList(passenger1));
+
+        // Act
+        List<PassengerResponseDTO> result = passengerService.getAllPassengers("John");
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertEquals("John Doe", result.get(0).getFullName());
+        verify(passengerRepository, times(1))
+                .findByFullNameContainingIgnoreCaseOrIdPassportContainingIgnoreCase("John", "John");
         verify(passengerRepository, never()).findAll();
     }
 
- 
     @Test
-    void testGetAllPassengers_NullSearch_ShouldCallFindAll_And_CoverAllGenders() {
-        when(passengerRepository.findAll()).thenReturn(allPassengers);
+    void testGetAllPassengers_SearchByPassport_ReturnsMatchingPassenger() {
+        // Arrange
+        when(passengerRepository.findByFullNameContainingIgnoreCaseOrIdPassportContainingIgnoreCase("A123", "A123"))
+                .thenReturn(Arrays.asList(passenger1));
 
-        List<PassengerResponseDTO> result = passengerService.getAllPassengers(null);
+        // Act
+        List<PassengerResponseDTO> result = passengerService.getAllPassengers("A123");
 
+        // Assert
         assertNotNull(result);
-        assertEquals(4, result.size());
-
-        assertEquals("Male", result.get(0).getGender());    // Case 1
-        assertEquals("Female", result.get(1).getGender());  // Case 2
-        assertEquals("Other", result.get(2).getGender());   // Case 3
-        assertEquals("Unknown", result.get(3).getGender()); // Default
-
-        verify(passengerRepository, times(1)).findAll();
-        verify(passengerRepository, never()).findByFullNameContainingIgnoreCaseOrIdPassportContainingIgnoreCase(anyString(), anyString());
+        assertEquals(1, result.size());
+        assertEquals("A12345678", result.get(0).getIdPassport());
     }
 
- 
     @Test
-    void testGetAllPassengers_BlankSearch_ShouldCallFindAll() {
-        String search = "   "; 
-        when(passengerRepository.findAll()).thenReturn(allPassengers);
+    void testGetAllPassengers_NoResults_ReturnsEmptyList() {
+        // Arrange
+        when(passengerRepository.findByFullNameContainingIgnoreCaseOrIdPassportContainingIgnoreCase("XYZ", "XYZ"))
+                .thenReturn(new ArrayList<>());
 
-        List<PassengerResponseDTO> result = passengerService.getAllPassengers(search);
+        // Act
+        List<PassengerResponseDTO> result = passengerService.getAllPassengers("XYZ");
 
+        // Assert
         assertNotNull(result);
-        assertEquals(4, result.size());
+        assertTrue(result.isEmpty());
+    }
 
-        verify(passengerRepository, times(1)).findAll();
-        verify(passengerRepository, never()).findByFullNameContainingIgnoreCaseOrIdPassportContainingIgnoreCase(anyString(), anyString());
+    @Test
+    void testGetAllPassengers_EmptyDatabase_ReturnsEmptyList() {
+        // Arrange
+        when(passengerRepository.findAll()).thenReturn(new ArrayList<>());
+
+        // Act
+        List<PassengerResponseDTO> result = passengerService.getAllPassengers(null);
+
+        // Assert
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void testMapToResponseDTO_AllGenderTypes() {
+        // Test Male
+        passenger1.setGender(1);
+        when(passengerRepository.findAll()).thenReturn(Arrays.asList(passenger1));
+        List<PassengerResponseDTO> resultMale = passengerService.getAllPassengers(null);
+        assertEquals("Male", resultMale.get(0).getGender());
+
+        // Test Female
+        passenger1.setGender(2);
+        when(passengerRepository.findAll()).thenReturn(Arrays.asList(passenger1));
+        List<PassengerResponseDTO> resultFemale = passengerService.getAllPassengers(null);
+        assertEquals("Female", resultFemale.get(0).getGender());
+
+        // Test Other
+        passenger1.setGender(3);
+        when(passengerRepository.findAll()).thenReturn(Arrays.asList(passenger1));
+        List<PassengerResponseDTO> resultOther = passengerService.getAllPassengers(null);
+        assertEquals("Other", resultOther.get(0).getGender());
+
+        // Test Unknown
+        passenger1.setGender(0);
+        when(passengerRepository.findAll()).thenReturn(Arrays.asList(passenger1));
+        List<PassengerResponseDTO> resultUnknown = passengerService.getAllPassengers(null);
+        assertEquals("Unknown", resultUnknown.get(0).getGender());
     }
 }
