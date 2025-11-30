@@ -93,4 +93,30 @@ spec:
                   name: flight-config
                   key: EXTERNAL_TOURPACKAGE_URL
 
+
+
+            - name: FLIGHTBILL_TO_VEHICLE
+              valueFrom:
+                secretKeyRef:
+                  name: flight-secret
+                  key: FLIGHTBILL_TO_VEHICLE
+
+            - name: FLIGHTBILL_TO_ACCOMMODATION
+              valueFrom:
+                secretKeyRef:
+                  name: flight-secret
+                  key: FLIGHTBILL_TO_ACCOMMODATION
+
+            - name: FLIGHTBILL_TO_TOURPACKAGE
+              valueFrom:
+                secretKeyRef:
+                  name: flight-secret
+                  key: FLIGHTBILL_TO_TOURPACKAGE
+
+            - name: FLIGHTBILL_TO_INSURANCE
+              valueFrom:
+                secretKeyRef:
+                  name: flight-secret
+                  key: FLIGHTBILL_TO_INSURANCE
+
             
