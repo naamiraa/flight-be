@@ -57,10 +57,11 @@ deploy:
 
     # CONFIGMAP
     - |
-      printf "apiVersion: v1\nkind: ConfigMap\nmetadata:\n name: flight-config\n namespace: default\ndata:\n DATABASE_URL_PROD: \"%s\"\n DATABASE_USERNAME: \"%s\"\n ..." \
+      printf "apiVersion: v1\nkind: ConfigMap\nmetadata:\n name: flight-config\n namespace: default\ndata:\n DATABASE_URL_PROD: \"%s\"\n DATABASE_USERNAME: \"%s\"\n FLIGHT_API_KEY: \"%s\"\n EXTERNAL_LOYALTY_URL: \"%s\"\n EXTERNAL_VEHICLE_URL: \"%s\"\n EXTERNAL_ACCOMMODATION_URL: \"%s\"\n EXTERNAL_TOURPACKAGE_URL: \"%s\"\n EXTERNAL_INSURANCE_URL: \"%s\"\n FLIGHT_URL: \"%s\"\n" \
       "$DATABASE_URL_PROD" "$DATABASE_USERNAME" "$FLIGHT_API_KEY" \
       "$EXTERNAL_LOYALTY_URL" "$EXTERNAL_VEHICLE_URL" "$EXTERNAL_ACCOMMODATION_URL" \
-      "$EXTERNAL_TOURPACKAGE_URL" "$EXTERNAL_INSURANCE_URL" "$FLIGHT_URL" > configmap.yaml
+      "$EXTERNAL_TOURPACKAGE_URL" "$EXTERNAL_INSURANCE_URL" "$FLIGHT_URL" \
+      > configmap.yaml
 
     # SECRET
     - |

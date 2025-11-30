@@ -56,8 +56,8 @@ spec:
 
             - name: FLIGHT_URL
               valueFrom:
-                secretKeyRef:
-                  name: flight-secret
+                configMapKeyRef:
+                  name: flight-config
                   key: FLIGHT_URL
             
             - name: LOYALTY_API_KEY 
