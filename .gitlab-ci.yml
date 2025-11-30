@@ -53,6 +53,8 @@ deploy:
   script:
     - echo "Generating Kubernetes ConfigMap & Secret for FLIGHT..."
 
+    - cp k8s/deployment.yaml deployment.yaml
+
     # CONFIGMAP
     - |
       printf "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: flight-config\n  namespace: default\ndata:\n  DATABASE_URL_PROD: \"%s\"\n  DATABASE_USERNAME: \"%s\"\n  FLIGHT_API_KEY: \"%s\"\n  EXTERNAL_LOYALTY_URL: \"%s\"\n  EXTERNAL_VEHICLE_URL: \"%s\"\n  EXTERNAL_ACCOMMODATION_URL: \"%s\"\n  EXTERNAL_TOURPACKAGE_URL: \"%s\"\n  EXTERNAL_INSURANCE_URL: \"%s\"\n" \
@@ -60,11 +62,11 @@ deploy:
 
     # SECRET
     - |
-      printf "apiVersion: v1\nkind: Secret\nmetadata:\n  name: flight-secret\n  namespace: default\ntype: Opaque\nstringData:\n  DATABASE_PASSWORD: \"%s\"\n  CORS_ALLOWED_ORIGINS: \"%s\"\n  LOYALTY_API_KEY: \"%s\"\n 
+      printf "apiVersion: v1\nkind: Secret\nmetadata:\n  name: flight-secret\n  namespace: default\ntype: Opaque\nstringData:\n  DATABASE_PASSWORD: \"%s\"\n  CORS_ALLOWED_ORIGINS: \"%s\"\n  LOYALTY_API_KEY: \"%s\"\n" \
       "$DATABASE_PASSWORD" "$LOYALTY_API_KEY" "$CORS_ALLOWED_ORIGINS" > secret.yaml
 
     # Replace image tag
-    - sed "s|REPLACE_ME_TAG|$IMAGE_TAG|g" k8s/deployment.yaml > deployment.yaml
+    - sed -i "s|REPLACE_ME_TAG|$IMAGE_TAG|g" deployment.yaml
 
     - echo "Uploading to EC2..."
     - ssh $EC2_USER@$EC2_HOST "mkdir -p ~/app/flight/k8s"
