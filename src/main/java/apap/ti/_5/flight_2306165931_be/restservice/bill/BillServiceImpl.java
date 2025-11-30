@@ -292,7 +292,7 @@ public class BillServiceImpl implements BillService {
                     break;
                 
                 case "ACCOMMODATION": 
-                    callbackUrl = accommodationBaseUrl + "/api/bookings/status/pay";
+                    callbackUrl = accommodationBaseUrl + "/bookings/status/pay";
                     apiKey = accommodationApiKey;
                     
                     httpMethod = HttpMethod.POST; 
@@ -303,7 +303,7 @@ public class BillServiceImpl implements BillService {
                     break;
                     
                 case "TOURPACKAGE": 
-                    callbackUrl = tourPackageBaseUrl + "/api/package/payment/update"; 
+                    callbackUrl = tourPackageBaseUrl + "/package/payment/update"; 
                     apiKey = tourPackageApiKey;
                     
                     // Method POST
