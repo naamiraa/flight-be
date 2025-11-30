@@ -4,6 +4,8 @@ import apap.ti._5.flight_2306165931_be.restdto.external.ProfileResponseDTO;
 import apap.ti._5.flight_2306165931_be.restdto.external.UpdateProfileRequestDTO; 
 import apap.ti._5.flight_2306165931_be.restdto.response.BaseResponseDTO;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -15,16 +17,19 @@ public class ProfileExternalService {
 
     private final RestTemplate restTemplate;
 
-    private final String PROFILE_BASE_URL = "https://acc-be.beel.my.id/api";
+    // private final String PROFILE_BASE_URL = "https://acc-be.beel.my.id/api";
+
+    @Value("${EXTERNAL_ACCOMMODATION_URL}") 
+    private String accommodationBaseUrl;
 
     public ProfileResponseDTO getUserProfile(String token) {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setBearerAuth(token); 
             HttpEntity<String> entity = new HttpEntity<>(headers);
-
+            final String profileAuthMeUrl = accommodationBaseUrl + "/auth/me";
             ResponseEntity<BaseResponseDTO<ProfileResponseDTO>> response = restTemplate.exchange(
-                    PROFILE_BASE_URL + "/auth/me",
+                    profileAuthMeUrl,
                     HttpMethod.GET,
                     entity,
                     new ParameterizedTypeReference<BaseResponseDTO<ProfileResponseDTO>>() {}
@@ -58,8 +63,9 @@ public class ProfileExternalService {
             HttpEntity<UpdateProfileRequestDTO> entity = new HttpEntity<>(request, headers);
 
             // hit api buat update
+            final String updateBalanceUrl = accommodationBaseUrl + "/profile/update/saldo";
             restTemplate.exchange(
-                    PROFILE_BASE_URL + "/profile/update/saldo", 
+                    updateBalanceUrl,
                     HttpMethod.PUT,
                     entity,
                     Object.class

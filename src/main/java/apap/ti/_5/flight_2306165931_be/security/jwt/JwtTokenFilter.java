@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -35,8 +36,11 @@ public class JwtTokenFilter extends OncePerRequestFilter {
     @Autowired
     private RestTemplate restTemplate;
 
+    @Value("${EXTERNAL_ACCOMMODATION_URL}") 
+    private String accommodationBaseUrl;
+
     // Endpoint Nabeel
-    private final String AUTH_URL = "https://acc-be.beel.my.id/api/auth/me";
+    // private final String AUTH_URL = "https://acc-be.beel.my.id/api/auth/me";
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -49,7 +53,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
                 HttpHeaders headers = new HttpHeaders();
                 headers.setBearerAuth(token);
                 HttpEntity<String> entity = new HttpEntity<>(headers);
-
+                final String AUTH_URL = accommodationBaseUrl + "/auth/me";
                 ResponseEntity<Map> responseFromExternal = restTemplate.exchange(
                         AUTH_URL,
                         HttpMethod.GET,
