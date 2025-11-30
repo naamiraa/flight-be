@@ -53,6 +53,12 @@ spec:
                 configMapKeyRef:
                   name: flight-config
                   key: FLIGHT_API_KEY
+            
+            - name: LOYALTY_API_KEY 
+              valueFrom:
+                secretKeyRef:
+                  name: flight-secret
+                  key: LOYALTY_API_KEY
 
             # External URLs (ConfigMap)
             - name: EXTERNAL_LOYALTY_URL
