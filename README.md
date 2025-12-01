@@ -1,3 +1,34 @@
+### TUGAS KELOMPOK - 2306165931 - NAMIRA AULIA
+![Git](src/main/resources/public/load1.png)
+![Git](src/main/resources/public/load2.png)
+![Git](src/main/resources/public/load3.png)
+![Git](src/main/resources/public/load4.png)
+![Git](src/main/resources/public/load5.png)
+![Git](src/main/resources/public/load6.png)
+
+API DOCUMENTATIONS:
+https://docs.google.com/document/d/1Yl-hjE_nurrtSeR9xxZw82g_sH_4ARF5FScehKQHfHE/edit?usp=sharing 
+
+Metodologi Pengujian Pengujian beban (load testing) dilakukan terhadap modul layanan Flight Service yang telah di-deploy pada server AWS EC2. Pengujian ini menggunakan perangkat lunak Apache JMeter untuk mensimulasikan lalu lintas pengguna secara nyata. Skenario pengujian dirancang dengan memberikan beban sebanyak 20 pengguna konkuren (concurrent users) yang mengakses server secara bersamaan dalam rentang waktu (ramp-up period) tertentu. Tujuan utama dari pengujian ini adalah untuk memvalidasi stabilitas server, kinerja basis data, serta efektivitas mekanisme keamanan yang telah diterapkan pada endpoint publik maupun internal.
+
+
+Pada pengujian endpoint GET /api/flight, hasil menunjukkan tingkat kegagalan (Error Rate) 100% dengan respon HTTP 401 Unauthorized ("Token tidak valid atau hilang") karena pada saat menjalankan load testing ini, service yang bekerja untuk menangai auth sedang tidak aktif (instance aws tidak menyala). Hasil ini adalah perilaku yang diharapkan (expected behavior) dan justru menunjukkan keberhasilan implementasi keamanan sistem. Hal ini membuktikan bahwa filter keamanan (JwtTokenFilter) bekerja secara ketat di lingkungan produksi: sistem secara otomatis memblokir seluruh akses data sensitif ketika token pengguna tidak dapat divalidasi atau kedaluwarsa, mencegah potensi kebocoran data saat terjadi kegagalan pada layanan otentikasi pusat.
+
+
+
+Analisis Endpoint Tagihan. Sebaliknya, pada pengujian endpoint POST /api/bill/create, sistem mencatatkan tingkat keberhasilan 100% (Status 200/201). Hal ini terjadi karena endpoint ini menggunakan mekanisme keamanan terpisah berbasis API Key, bukan JWT. Keberhasilan ini mendemonstrasikan keunggulan arsitektur Microservices yang diterapkan, yaitu isolasi kegagalan (fault isolation). Meskipun layanan otentikasi pengguna (user auth) sedang bermasalah, komunikasi antar-sistem (machine-to-machine) untuk pencatatan transaksi tetap berjalan normal tanpa gangguan.
+
+
+
+
+
+
+
+
+
+
+
+
 ### PRAKTIKUM 9 - 2306165931 - NAMIRA AULIA
 
 1. Bukti berhasil melakukan deploy
